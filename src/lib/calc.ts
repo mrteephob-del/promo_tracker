@@ -933,7 +933,7 @@ export function buildFrequencyAnalytics(rows: any[]): FrequencyAnalyticsResult {
   };
 }
 
-export type PackagingFormat = 'ซอง' | 'ถ้วย' | 'ชาม';
+export type PackagingFormat = 'ซอง' | 'แพ็ก' | 'ถ้วย' | 'ชาม';
 
 export interface PackagingDiscountStat<T = any> {
   format: PackagingFormat;
@@ -948,16 +948,28 @@ export interface PackagingDiscountStat<T = any> {
 }
 
 /**
- * จำแนกรูปแบบบรรจุภัณฑ์ของสินค้า: แบบซอง / แบบถ้วย / แบบชาม
+ * จำแนกรูปแบบบรรจุภัณฑ์ของสินค้า: แบบซอง / แบบแพ็ก / แบบถ้วย / แบบชาม
  */
 export function classifyPackagingFormat(
   color: string = '',
   itemName: string = '',
-  machanic: string = ''
+  machanic: string = '',
+  packSize?: number | string
 ): PackagingFormat {
   const text = `${color} ${itemName} ${machanic}`.toLowerCase();
+  const parsedPack = Number(packSize);
 
-  // 1. แบบชาม (Bowl)
+  // 1. แบบแพ็ก (Multi-pack: ขนาดแพ็ค > 1 หรือมีคำระบุแพ็ก/แพ็คหลายชิ้นชัดเจน)
+  if (
+    (!Number.isNaN(parsedPack) && parsedPack > 1) ||
+    /(แพ[็๊]?[คก]\s*\/\s*\d+|แพ[็๊]?[คก]\s+\d+|แพ[็๊]?[คก]คู่|ยกแพ[็๊]?[คก]|\(\s*แพ[็๊]?[คก]|\bpack\s*\d+|\bx\s*\d+\b)/i.test(
+      `${color} ${itemName}`
+    )
+  ) {
+    return 'แพ็ก';
+  }
+
+  // 2. แบบชาม (Bowl)
   if (
     text.includes('ชาม') ||
     text.includes('bowl') ||
@@ -968,7 +980,7 @@ export function classifyPackagingFormat(
     return 'ชาม';
   }
 
-  // 2. แบบถ้วย (Cup)
+  // 3. แบบถ้วย (Cup)
   if (
     text.includes('ถ้วย') ||
     text.includes('คัพ') ||
@@ -978,12 +990,12 @@ export function classifyPackagingFormat(
     return 'ถ้วย';
   }
 
-  // 3. แบบซอง (Sachet / Pack)
+  // 4. แบบซอง (Single Sachet / Pouch)
   return 'ซอง';
 }
 
 /**
- * เปรียบเทียบส่วนลดเฉลี่ยและสถิติโปรโมชั่นแยกตามรูปแบบสินค้า (แบบซอง / แบบถ้วย / แบบชาม)
+ * เปรียบเทียบส่วนลดเฉลี่ยและสถิติโปรโมชั่นแยกตามรูปแบบสินค้า (แบบซอง / แบบแพ็ก / แบบถ้วย / แบบชาม)
  * เรียงลำดับจากรูปแบบที่ลดราคาเฉลี่ยเยอะที่สุด → น้อยที่สุด
  */
 export function buildPackagingDiscountComparison<
@@ -991,68 +1003,40 @@ export function buildPackagingDiscountComparison<
     color?: string;
     itemName?: string;
     machanic?: string;
+    packSize?: number | string;
     discPercent?: number;
     discAmount?: number;
     unitPrice?: number | null;
   }
 >(rows: T[]): PackagingDiscountStat<T>[] {
   const meta: Record<PackagingFormat, { label: string; icon: string }> = {
-    ซอง: { label: 'แบบซอง', icon: '📦' },
+    ซอง: { label: 'แบบซอง', icon: '🛍️' },
+    แพ็ก: { label: 'แบบแพ็ก', icon: '📦' },
     ถ้วย: { label: 'แบบถ้วย', icon: '🥤' },
     ชาม: { label: 'แบบชาม', icon: '🍜' },
   };
 
-  const buckets: Record<
-    PackagingFormat,
-    {
-      count: number;
-      discPercentSum: number;
-      discPercentCount: number;
-      maxDiscPercent: number;
-      discAmountSum: number;
-      discAmountCount: number;
-      unitSum: number;
-      unitCount: number;
-      topDeal: T | null;
-    }
-  > = {
-    ซอง: {
-      count: 0,
-      discPercentSum: 0,
-      discPercentCount: 0,
-      maxDiscPercent: 0,
-      discAmountSum: 0,
-      discAmountCount: 0,
-      unitSum: 0,
-      unitCount: 0,
-      topDeal: null,
-    },
-    ถ้วย: {
-      count: 0,
-      discPercentSum: 0,
-      discPercentCount: 0,
-      maxDiscPercent: 0,
-      discAmountSum: 0,
-      discAmountCount: 0,
-      unitSum: 0,
-      unitCount: 0,
-      topDeal: null,
-    },
-    ชาม: {
-      count: 0,
-      discPercentSum: 0,
-      discPercentCount: 0,
-      maxDiscPercent: 0,
-      discAmountSum: 0,
-      discAmountCount: 0,
-      unitSum: 0,
-      unitCount: 0,
-      topDeal: null,
-    },
+  const makeEmptyBucket = () => ({
+    count: 0,
+    discPercentSum: 0,
+    discPercentCount: 0,
+    maxDiscPercent: 0,
+    discAmountSum: 0,
+    discAmountCount: 0,
+    unitSum: 0,
+    unitCount: 0,
+    topDeal: null as T | null,
+  });
+
+  const buckets: Record<PackagingFormat, ReturnType<typeof makeEmptyBucket>> = {
+    ซอง: makeEmptyBucket(),
+    แพ็ก: makeEmptyBucket(),
+    ถ้วย: makeEmptyBucket(),
+    ชาม: makeEmptyBucket(),
   };
 
   for (const r of rows) {
-    const fmt = classifyPackagingFormat(r.color, r.itemName, r.machanic);
+    const fmt = classifyPackagingFormat(r.color, r.itemName, r.machanic, r.packSize);
     const b = buckets[fmt];
     b.count++;
 
@@ -1085,24 +1069,24 @@ export function buildPackagingDiscountComparison<
     }
   }
 
-  const results: PackagingDiscountStat<T>[] = (['ซอง', 'ถ้วย', 'ชาม'] as PackagingFormat[]).map(
-    (fmt) => {
-      const b = buckets[fmt];
-      return {
-        format: fmt,
-        label: meta[fmt].label,
-        icon: meta[fmt].icon,
-        count: b.count,
-        avgDiscPercent:
-          b.discPercentCount > 0 ? Number((b.discPercentSum / b.discPercentCount).toFixed(1)) : 0,
-        maxDiscPercent: b.maxDiscPercent,
-        avgDiscAmount:
-          b.discAmountCount > 0 ? Number((b.discAmountSum / b.discAmountCount).toFixed(2)) : 0,
-        avgUnitPrice: b.unitCount > 0 ? Number((b.unitSum / b.unitCount).toFixed(2)) : null,
-        topDeal: b.topDeal,
-      };
-    }
-  );
+  const results: PackagingDiscountStat<T>[] = (
+    ['ซอง', 'แพ็ก', 'ถ้วย', 'ชาม'] as PackagingFormat[]
+  ).map((fmt) => {
+    const b = buckets[fmt];
+    return {
+      format: fmt,
+      label: meta[fmt].label,
+      icon: meta[fmt].icon,
+      count: b.count,
+      avgDiscPercent:
+        b.discPercentCount > 0 ? Number((b.discPercentSum / b.discPercentCount).toFixed(1)) : 0,
+      maxDiscPercent: b.maxDiscPercent,
+      avgDiscAmount:
+        b.discAmountCount > 0 ? Number((b.discAmountSum / b.discAmountCount).toFixed(2)) : 0,
+      avgUnitPrice: b.unitCount > 0 ? Number((b.unitSum / b.unitCount).toFixed(2)) : null,
+      topDeal: b.topDeal,
+    };
+  });
 
   // เรียงรูปแบบที่มีรายการก่อน ตามส่วนลดเฉลี่ยสูง -> ต่ำ (ถ้าไม่มีรายการไว้ท้ายสุด)
   return results.sort((a, b) => {

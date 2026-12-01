@@ -303,17 +303,19 @@ describe('Categories and Sheet Mapping', () => {
     expect(analytics.topRepeatedSKUs.length).toBeGreaterThan(0);
   });
 
-  it('classifies packaging format (ซอง / ถ้วย / ชาม) and ranks by average discount', () => {
-    expect(classifyPackagingFormat('ซอง', 'มาม่า ต้มยำกุ้ง แพ็ค 10')).toBe('ซอง');
-    expect(classifyPackagingFormat('ถ้วย/คัพ', 'มาม่า คัพ 60 ก.')).toBe('ถ้วย');
-    expect(classifyPackagingFormat('', 'มาม่า บิ๊กชาม รสหมูสับ')).toBe('ชาม');
-    expect(classifyPackagingFormat('', 'มาม่า Big Bowl 90 ก.')).toBe('ชาม');
+  it('classifies packaging format (ซอง / แพ็ก / ถ้วย / ชาม) and ranks by average discount', () => {
+    expect(classifyPackagingFormat('ซอง', 'มาม่า บิ๊กแพ็ค รสหมูสับ (ซอง)', '', 1)).toBe('ซอง');
+    expect(classifyPackagingFormat('ซอง', 'มาม่า ต้มยำกุ้ง (แพ็ค/10)', '', 10)).toBe('แพ็ก');
+    expect(classifyPackagingFormat('ถ้วย/คัพ', 'มาม่า คัพ 60 ก. (แพ็ก/3)', '', 3)).toBe('แพ็ก');
+    expect(classifyPackagingFormat('ถ้วย/คัพ', 'มาม่า คัพ 60 ก. (ถ้วย)', '', 1)).toBe('ถ้วย');
+    expect(classifyPackagingFormat('', 'มาม่า บิ๊กชาม รสหมูสับ', '', 1)).toBe('ชาม');
+    expect(classifyPackagingFormat('', 'มาม่า Big Bowl 90 ก.', '', 1)).toBe('ชาม');
 
     const stats = buildPackagingDiscountComparison([
-      { color: 'ซอง', itemName: 'มาม่า แพ็ค 10', discPercent: 6, discAmount: 4, unitPrice: 6.1 },
-      { color: 'ซอง', itemName: 'มาม่า ซอง', discPercent: 10, discAmount: 1, unitPrice: 6.0 },
-      { color: 'ถ้วย/คัพ', itemName: 'มาม่า คัพ', discPercent: 15, discAmount: 2, unitPrice: 12.0 },
-      { color: 'ชาม', itemName: 'มาม่า บิ๊กชาม', discPercent: 20, discAmount: 5, unitPrice: 20.0 },
+      { color: 'ซอง', itemName: 'มาม่า ซอง', packSize: 1, discPercent: 10, discAmount: 1, unitPrice: 6.0 },
+      { color: 'ซอง', itemName: 'มาม่า แพ็ค/10', packSize: 10, discPercent: 6, discAmount: 4, unitPrice: 6.1 },
+      { color: 'ถ้วย/คัพ', itemName: 'มาม่า คัพ', packSize: 1, discPercent: 15, discAmount: 2, unitPrice: 12.0 },
+      { color: 'ชาม', itemName: 'มาม่า บิ๊กชาม', packSize: 1, discPercent: 20, discAmount: 5, unitPrice: 20.0 },
     ]);
 
     expect(stats[0].format).toBe('ชาม');
@@ -321,7 +323,9 @@ describe('Categories and Sheet Mapping', () => {
     expect(stats[1].format).toBe('ถ้วย');
     expect(stats[1].avgDiscPercent).toBe(15);
     expect(stats[2].format).toBe('ซอง');
-    expect(stats[2].avgDiscPercent).toBe(8);
+    expect(stats[2].avgDiscPercent).toBe(10);
+    expect(stats[3].format).toBe('แพ็ก');
+    expect(stats[3].avgDiscPercent).toBe(6);
   });
 });
 

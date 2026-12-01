@@ -2739,10 +2739,10 @@ export default function DashboardPage() {
                     <div>
                       <h3 className="text-sm font-black text-slate-900 flex items-center gap-2 flex-wrap">
                         <Percent className="w-4 h-4 text-rose-600 shrink-0" />
-                        <span>เปรียบเทียบส่วนลด {selectedBrand}: แบบซอง vs ถ้วย vs ชาม</span>
+                        <span>เปรียบเทียบส่วนลด {selectedBrand}: แบบซอง vs แพ็ก vs ถ้วย vs ชาม</span>
                       </h3>
                       <p className="text-xs text-slate-400 mt-0.5">
-                        เปรียบเทียบว่าแบบซอง แบบถ้วย หรือแบบชาม แบบไหนลดราคาเยอะกว่ากัน (เรียงจากลดเฉลี่ยมาก → น้อย)
+                        เปรียบเทียบว่าแบบซอง แบบแพ็ก แบบถ้วย หรือแบบชาม แบบไหนลดราคาเยอะกว่ากัน (เรียงจากลดเฉลี่ยมาก → น้อย)
                       </p>
                     </div>
                     <button
@@ -2867,7 +2867,7 @@ export default function DashboardPage() {
                                     <span>
                                       เฉลี่ยต่อหน่วย:{' '}
                                       <strong className="text-emerald-700">
-                                        ฿{pkg.avgUnitPrice}/{pkg.format}
+                                        ฿{pkg.avgUnitPrice}/{pkg.format === 'แพ็ก' ? 'หน่วย' : pkg.format}
                                       </strong>
                                     </span>
                                   )}
