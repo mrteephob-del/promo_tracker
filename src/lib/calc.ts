@@ -1098,4 +1098,249 @@ export function buildPackagingDiscountComparison<
   });
 }
 
+export interface StorePromoHighlight<T = any> {
+  text: string;
+  proPrice: number | null;
+  retailPrice: number | null;
+  discPercent: number;
+  unitPrice: number | null;
+  period: string;
+  repeatCount: number;
+  sampleItem: T;
+}
+
+export interface TierStoreBreakdown<T = any> {
+  store: string;
+  dealCount: number;
+  minProPrice: number | null;
+  maxProPrice: number | null;
+  minUnitPrice: number | null;
+  maxDiscPercent: number;
+  avgDiscPercent: number;
+  promos: StorePromoHighlight<T>[];
+}
+
+export interface PackagingTierGroup<T = any> {
+  tierKey: string;
+  tierLabel: string;
+  shortLabel: string;
+  sortValue: number;
+  totalDeals: number;
+  avgRetailPrice: number | null;
+  minProPrice: number | null;
+  bestStore: string | null;
+  stores: TierStoreBreakdown<T>[];
+}
+
+/**
+ * เจาะลึกรูปแบบสินค้าแยกตามกลุ่มย่อยและแยกตามห้าง:
+ * - แบบแพ็ก: แยกตามขนาดแพ็ก (เช่น แพ็ก 3, แพ็ก 4, แพ็ก 5, แพ็ก 6, แพ็ก 10)
+ * - แบบซอง / ถ้วย / ชาม: แยกตามระดับราคาปกติ (เช่น ซอง 7 บาท, ซอง 10 บาท, ซอง 15 บาท)
+ * พร้อมสรุปโปรโมชั่นที่แต่ละห้างจัดในแต่ละกลุ่มย่อย
+ */
+export function buildPackagingTierBreakdown<
+  T extends {
+    store?: string;
+    color?: string;
+    itemName?: string;
+    machanic?: string;
+    promotion?: string;
+    period?: string;
+    packSize?: number | string;
+    retailPrice?: string | number;
+    proPrice?: string | number;
+    discPercent?: number;
+    unitPrice?: number | null;
+  }
+>(rows: T[], format: PackagingFormat): PackagingTierGroup<T>[] {
+  const matched = rows.filter(
+    (r) => classifyPackagingFormat(r.color, r.itemName, r.machanic, r.packSize) === format
+  );
+
+  const tierMap = new Map<
+    string,
+    {
+      tierKey: string;
+      tierLabel: string;
+      shortLabel: string;
+      sortValue: number;
+      items: T[];
+    }
+  >();
+
+  for (const r of matched) {
+    let tierKey = 'other';
+    let tierLabel = 'อื่นๆ';
+    let shortLabel = 'อื่นๆ';
+    let sortValue = 999999;
+
+    if (format === 'แพ็ก') {
+      let packNum = Number(r.packSize);
+      if (Number.isNaN(packNum) || packNum <= 1) {
+        const m = `${r.color || ''} ${r.itemName || ''}`.match(
+          /(?:แพ[็๊]?[คก]\s*\/?\s*|pack\s*|x\s*)(\d+)/i
+        );
+        if (m && m[1]) {
+          packNum = parseInt(m[1], 10);
+        }
+      }
+      if (!Number.isNaN(packNum) && packNum > 1) {
+        tierKey = `pack-${packNum}`;
+        tierLabel = `แพ็ก ${packNum}`;
+        shortLabel = `แพ็ก ${packNum}`;
+        sortValue = packNum;
+      } else {
+        tierKey = 'pack-other';
+        tierLabel = 'แพ็กอื่นๆ';
+        shortLabel = 'แพ็กอื่นๆ';
+      }
+    } else {
+      const retail = parseFloat(String(r.retailPrice ?? ''));
+      const pro = parseFloat(String(r.proPrice ?? ''));
+      if (!Number.isNaN(retail) && retail > 0) {
+        const rounded = Math.round(retail);
+        tierKey = `price-${rounded}`;
+        tierLabel = `${format} ${rounded} บาท`;
+        shortLabel = `${rounded} บ.`;
+        sortValue = rounded;
+      } else if (!Number.isNaN(pro) && pro > 0) {
+        const rounded = Math.round(pro);
+        tierKey = `pro-${rounded}`;
+        tierLabel = `${format} ~${rounded} บาท`;
+        shortLabel = `~${rounded} บ.`;
+        sortValue = rounded + 0.5;
+      } else {
+        tierKey = 'price-unknown';
+        tierLabel = `${format} ไม่ระบุราคา`;
+        shortLabel = 'ไม่ระบุ';
+      }
+    }
+
+    if (!tierMap.has(tierKey)) {
+      tierMap.set(tierKey, { tierKey, tierLabel, shortLabel, sortValue, items: [] });
+    }
+    tierMap.get(tierKey)!.items.push(r);
+  }
+
+  const groups: PackagingTierGroup<T>[] = [];
+
+  for (const entry of tierMap.values()) {
+    const storeMap = new Map<string, T[]>();
+    let retailSum = 0;
+    let retailCount = 0;
+    let groupMinPro: number | null = null;
+
+    for (const item of entry.items) {
+      const rawStore = (item.store || 'ไม่ระบุห้าง').trim();
+      const normalizedStore = rawStore.toLowerCase().includes('lotus')
+        ? 'Lotus Go Fresh'
+        : rawStore.toLowerCase().includes('top') || rawStore.includes('ท็อป')
+        ? 'Tops'
+        : rawStore;
+      if (!storeMap.has(normalizedStore)) storeMap.set(normalizedStore, []);
+      storeMap.get(normalizedStore)!.push(item);
+
+      const ret = parseFloat(String(item.retailPrice ?? ''));
+      if (!Number.isNaN(ret) && ret > 0) {
+        retailSum += ret;
+        retailCount++;
+      }
+      const pro = parseFloat(String(item.proPrice ?? ''));
+      if (!Number.isNaN(pro) && pro > 0) {
+        if (groupMinPro === null || pro < groupMinPro) groupMinPro = pro;
+      }
+    }
+
+    const stores: TierStoreBreakdown<T>[] = [];
+    for (const [storeName, storeItems] of storeMap.entries()) {
+      let minPro: number | null = null;
+      let maxPro: number | null = null;
+      let minUnit: number | null = null;
+      let maxDisc = 0;
+      let discSum = 0;
+      let discCount = 0;
+
+      const promoDedup = new Map<string, StorePromoHighlight<T>>();
+
+      for (const it of storeItems) {
+        const pro = parseFloat(String(it.proPrice ?? ''));
+        const ret = parseFloat(String(it.retailPrice ?? ''));
+        const validPro = !Number.isNaN(pro) && pro > 0 ? pro : null;
+        const validRet = !Number.isNaN(ret) && ret > 0 ? ret : null;
+        const dp = typeof it.discPercent === 'number' && !Number.isNaN(it.discPercent) ? it.discPercent : 0;
+
+        if (validPro !== null) {
+          if (minPro === null || validPro < minPro) minPro = validPro;
+          if (maxPro === null || validPro > maxPro) maxPro = validPro;
+        }
+        if (it.unitPrice && it.unitPrice > 0) {
+          if (minUnit === null || it.unitPrice < minUnit) minUnit = it.unitPrice;
+        }
+        if (dp > 0) {
+          discSum += dp;
+          discCount++;
+          if (dp > maxDisc) maxDisc = dp;
+        }
+
+        const promoText = (it.machanic || it.promotion || 'ลดราคาพิเศษ').trim();
+        const dedupKey = `${promoText.toLowerCase()}|${validPro ?? ''}|${validRet ?? ''}`;
+        const existing = promoDedup.get(dedupKey);
+        if (existing) {
+          existing.repeatCount++;
+        } else {
+          promoDedup.set(dedupKey, {
+            text: promoText,
+            proPrice: validPro,
+            retailPrice: validRet,
+            discPercent: dp,
+            unitPrice: it.unitPrice ?? null,
+            period: it.period || '',
+            repeatCount: 1,
+            sampleItem: it,
+          });
+        }
+      }
+
+      const promos = Array.from(promoDedup.values()).sort((a, b) => {
+        if (b.discPercent !== a.discPercent) return b.discPercent - a.discPercent;
+        return (a.proPrice ?? Infinity) - (b.proPrice ?? Infinity);
+      });
+
+      stores.push({
+        store: storeName,
+        dealCount: storeItems.length,
+        minProPrice: minPro,
+        maxProPrice: maxPro,
+        minUnitPrice: minUnit,
+        maxDiscPercent: maxDisc,
+        avgDiscPercent: discCount > 0 ? Number((discSum / discCount).toFixed(1)) : 0,
+        promos,
+      });
+    }
+
+    // เรียงห้างจากราคาโปรต่ำสุด -> สูงสุด (หากเท่ากันเรียงจากส่วนลดสูงสุด)
+    stores.sort((a, b) => {
+      const pa = a.minProPrice ?? Infinity;
+      const pb = b.minProPrice ?? Infinity;
+      if (pa !== pb) return pa - pb;
+      return b.maxDiscPercent - a.maxDiscPercent;
+    });
+
+    groups.push({
+      tierKey: entry.tierKey,
+      tierLabel: entry.tierLabel,
+      shortLabel: entry.shortLabel,
+      sortValue: entry.sortValue,
+      totalDeals: entry.items.length,
+      avgRetailPrice: retailCount > 0 ? Math.round(retailSum / retailCount) : null,
+      minProPrice: groupMinPro,
+      bestStore: stores[0]?.store || null,
+      stores,
+    });
+  }
+
+  return groups.sort((a, b) => a.sortValue - b.sortValue);
+}
+
+
 

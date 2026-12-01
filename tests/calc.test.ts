@@ -11,6 +11,7 @@ import {
   isTrackedBrand,
   classifyPackagingFormat,
   buildPackagingDiscountComparison,
+  buildPackagingTierBreakdown,
 } from '../src/lib/calc';
 
 describe('Date & Calendar Functions', () => {
@@ -326,6 +327,33 @@ describe('Categories and Sheet Mapping', () => {
     expect(stats[2].avgDiscPercent).toBe(10);
     expect(stats[3].format).toBe('แพ็ก');
     expect(stats[3].avgDiscPercent).toBe(6);
+  });
+
+  it('builds price-tier breakdown for sachets (7฿, 15฿) and pack-size breakdown for packs (4, 10) per store', () => {
+    const sample = [
+      { store: 'Mini BigC', color: 'ซอง', itemName: 'มาม่า (ซอง)', packSize: 1, retailPrice: '7', proPrice: '6', discPercent: 14.3, unitPrice: 6, machanic: '2 ชิ้น 12.-' },
+      { store: 'CJ More', color: 'ซอง', itemName: 'มาม่า ออเรียนทัล (ซอง)', packSize: 1, retailPrice: '15', proPrice: '12.5', discPercent: 16.7, unitPrice: 12.5, machanic: '2 ชิ้น 25.-' },
+      { store: 'Lotus Go Fresh', color: 'ซอง', itemName: 'มาม่า โอเค (ซอง)', packSize: 1, retailPrice: '15', proPrice: '13', discPercent: 13.3, unitPrice: 13, machanic: '2 ชิ้น 26.-' },
+      { store: 'CJ More', color: 'ซอง', itemName: 'มาม่า บิ๊กแพ็ค (แพ็ค/4)', packSize: 4, retailPrice: '38', proPrice: '32', discPercent: 15.8, unitPrice: 8, machanic: 'เฉพาะพุธ 32.-' },
+      { store: 'Mini BigC', color: 'ซอง', itemName: 'มาม่า บิ๊กแพ็ค (แพ็ค/4)', packSize: 4, retailPrice: '38', proPrice: '33', discPercent: 13.2, unitPrice: 8.25, machanic: 'เหลือ 33.-' },
+      { store: 'CJ More', color: 'ซอง', itemName: 'มาม่า (แพ็ค/10)', packSize: 10, retailPrice: '65', proPrice: '61', discPercent: 6.2, unitPrice: 6.1, machanic: 'พิเศษ 61.-' },
+      { store: 'Lotus Go Fresh', color: 'ซอง', itemName: 'มาม่า (แพ็ค/10)', packSize: 10, retailPrice: '65', proPrice: '62', discPercent: 4.6, unitPrice: 6.2, machanic: 'พิเศษ 62.-' },
+    ];
+
+    const sachetTiers = buildPackagingTierBreakdown(sample, 'ซอง');
+    expect(sachetTiers).toHaveLength(2);
+    expect(sachetTiers[0].tierLabel).toBe('ซอง 7 บาท');
+    expect(sachetTiers[0].stores[0].store).toBe('Mini BigC');
+    expect(sachetTiers[1].tierLabel).toBe('ซอง 15 บาท');
+    expect(sachetTiers[1].stores).toHaveLength(2);
+    expect(sachetTiers[1].bestStore).toBe('CJ More'); // 12.5 < 13
+
+    const packTiers = buildPackagingTierBreakdown(sample, 'แพ็ก');
+    expect(packTiers).toHaveLength(2);
+    expect(packTiers[0].tierLabel).toBe('แพ็ก 4');
+    expect(packTiers[0].bestStore).toBe('CJ More'); // 32 < 33
+    expect(packTiers[1].tierLabel).toBe('แพ็ก 10');
+    expect(packTiers[1].bestStore).toBe('CJ More'); // 61 < 62
   });
 });
 

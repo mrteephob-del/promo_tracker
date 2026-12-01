@@ -7,6 +7,7 @@ import StoreLogo from '@/components/StoreLogo';
 import CrossStoreMatchModal from '@/components/CrossStoreMatchModal';
 import PriceHistoryCard from '@/components/PriceHistoryCard';
 import CategoryManagerModal from '@/components/CategoryManagerModal';
+import PackagingPromoBreakdownModal from '@/components/PackagingPromoBreakdownModal';
 import { getAllCategories, CustomCategoryConfig } from '@/lib/categories';
 import {
   TrendingUp,
@@ -85,7 +86,9 @@ import {
   BrandFrequencyItem,
   StoreFrequencyItem,
   RepeatedSKUItem,
+  PackagingFormat,
   buildPackagingDiscountComparison,
+  buildPackagingTierBreakdown,
 } from '@/lib/calc';
 
 function getGoogleDriveThumbUrl(url?: string, size: string = 'w400'): string {
@@ -842,6 +845,11 @@ export default function DashboardPage() {
 
   // Modal ดูรายละเอียดสินค้าและโปรโมชั่น (Product Detail Modal)
   const [selectedProductModal, setSelectedProductModal] = useState<any | null>(null);
+  // Modal เจาะลึกโปรแต่ละห้างตามระดับราคา (ซอง 7 บ., 15 บ.) และขนาดแพ็ก (แพ็ก 4, 5, 10)
+  const [packagingDrilldown, setPackagingDrilldown] = useState<{
+    format: PackagingFormat;
+    tierKey?: string;
+  } | null>(null);
 
   // Modal ดูรายการแยกตามกลไกโปรโมชั่น (Promotional Mechanics Drilldown Modal)
   const [selectedMechanicModal, setSelectedMechanicModal] = useState<string | null>(null);
@@ -1360,10 +1368,26 @@ export default function DashboardPage() {
       .slice(0, 6);
   }, [filteredList]);
 
-  // สถิติเปรียบเทียบส่วนลดแยกตามรูปแบบบรรจุภัณฑ์ (แบบซอง / แบบถ้วย / แบบชาม) เมื่อกดเลือกดูรายแบรนด์
+  // สถิติเปรียบเทียบส่วนลดแยกตามรูปแบบบรรจุภัณฑ์ (แบบซอง / แบบแพ็ก / แบบถ้วย / แบบชาม) เมื่อกดเลือกดูรายแบรนด์
   const packagingDiscountStats = useMemo(() => {
     return buildPackagingDiscountComparison(filteredList);
   }, [filteredList]);
+
+  // กลุ่มระดับราคา (ซอง 7 บ., 15 บ.) และขนาดแพ็ก (แพ็ก 4, 6, 10) สำหรับแสดงชิปเจาะลึกในการ์ด
+  const packagingTiersByFormat = useMemo(() => {
+    if (selectedBrand === 'all') {
+      return { ซอง: [], แพ็ก: [], ถ้วย: [], ชาม: [] } as Record<
+        PackagingFormat,
+        ReturnType<typeof buildPackagingTierBreakdown>
+      >;
+    }
+    return {
+      ซอง: buildPackagingTierBreakdown(filteredList, 'ซอง'),
+      แพ็ก: buildPackagingTierBreakdown(filteredList, 'แพ็ก'),
+      ถ้วย: buildPackagingTierBreakdown(filteredList, 'ถ้วย'),
+      ชาม: buildPackagingTierBreakdown(filteredList, 'ชาม'),
+    };
+  }, [filteredList, selectedBrand]);
 
   // สถิติเปรียบเทียบร้านค้า (Store Comparison)
   const storeComparison = useMemo(() => {
@@ -2537,10 +2561,12 @@ export default function DashboardPage() {
                           ? Math.min(100, Math.max(12, (pkg.avgDiscPercent / maxDisc) * 100))
                           : 0;
 
+                        const tiersForFmt = packagingTiersByFormat[pkg.format] || [];
+
                         return (
                           <div
                             key={pkg.format}
-                            onClick={() => pkg.topDeal && setSelectedProductModal(pkg.topDeal)}
+                            onClick={() => hasDeals && setPackagingDrilldown({ format: pkg.format })}
                             className={`p-3 rounded-2xl border transition-all ${
                               !hasDeals
                                 ? 'bg-slate-50/60 border-slate-100 opacity-65'
@@ -2549,8 +2575,8 @@ export default function DashboardPage() {
                                 : 'bg-slate-50/80 border-slate-200/70 hover:border-sky-300 cursor-pointer'
                             }`}
                             title={
-                              pkg.topDeal
-                                ? `คลิกเพื่อดูดีลที่ลดแรงที่สุดของ${pkg.label}`
+                              hasDeals
+                                ? `คลิกเพื่อเจาะลึกโปรโมชั่นแต่ละห้างของ${pkg.label}`
                                 : `ยังไม่มีรายการโปรโมชั่น${pkg.label}`
                             }
                           >
@@ -2639,9 +2665,36 @@ export default function DashboardPage() {
                                     </span>
                                   )}
                                 </div>
-                                <span className="text-[10px] font-bold text-sky-700">
-                                  ดูดีลลดแรงสุด ↗
+                                <span className="text-[10px] font-bold text-[#0f2b5c] hover:underline">
+                                  เจาะลึกโปรแต่ละห้าง ↗
                                 </span>
+                              </div>
+                            )}
+
+                            {/* Sub-tier Quick Chips (เช่น ซอง 7 บ., 15 บ. หรือ แพ็ก 4, 6, 10) */}
+                            {hasDeals && tiersForFmt.length > 0 && (
+                              <div className="mt-2 pt-2 border-t border-slate-200/60 flex items-center flex-wrap gap-1.5">
+                                <span className="text-[10px] font-semibold text-slate-400">
+                                  {pkg.format === 'แพ็ก' ? 'ขนาด:' : 'ราคา:'}
+                                </span>
+                                {tiersForFmt.map((tier) => (
+                                  <button
+                                    key={tier.tierKey}
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setPackagingDrilldown({
+                                        format: pkg.format,
+                                        tierKey: tier.tierKey,
+                                      });
+                                    }}
+                                    className="px-2 py-0.5 rounded-lg bg-white hover:bg-[#0f2b5c] text-slate-700 hover:text-white border border-slate-200/90 hover:border-[#0f2b5c] text-[10px] font-bold transition-colors cursor-pointer"
+                                    title={`ดูโปรแต่ละห้างของ ${tier.tierLabel}`}
+                                  >
+                                    {tier.shortLabel}{' '}
+                                    <span className="opacity-65">({tier.totalDeals})</span>
+                                  </button>
+                                ))}
                               </div>
                             )}
                           </div>
@@ -5242,6 +5295,21 @@ export default function DashboardPage() {
           rawList={rawList}
           onClose={() => setCrossStoreMatchItem(null)}
           onPreviewImage={(img) => setPreviewImage(img)}
+        />
+      )}
+
+      {/* Packaging Format & Store Promo Drilldown Modal (ซอง 7 บ./15 บ. และ แพ็ก 4/5/10 แต่ละห้างเล่นโปรอะไรบ้าง) */}
+      {packagingDrilldown && selectedBrand !== 'all' && (
+        <PackagingPromoBreakdownModal
+          brandName={selectedBrand}
+          items={filteredList}
+          initialFormat={packagingDrilldown.format}
+          initialTierKey={packagingDrilldown.tierKey}
+          onClose={() => setPackagingDrilldown(null)}
+          onSelectProduct={(item) => {
+            setPackagingDrilldown(null);
+            setSelectedProductModal(item);
+          }}
         />
       )}
 
