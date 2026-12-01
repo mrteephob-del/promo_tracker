@@ -9,6 +9,8 @@ import {
   formatPrice,
   isDuplicatePromotion,
   isTrackedBrand,
+  classifyPackagingFormat,
+  buildPackagingDiscountComparison,
 } from '../src/lib/calc';
 
 describe('Date & Calendar Functions', () => {
@@ -299,6 +301,27 @@ describe('Categories and Sheet Mapping', () => {
     expect(analytics.predictionStats.predictedPercent).toBe(50);
     expect(analytics.brandFrequencyList.length).toBe(2);
     expect(analytics.topRepeatedSKUs.length).toBeGreaterThan(0);
+  });
+
+  it('classifies packaging format (ซอง / ถ้วย / ชาม) and ranks by average discount', () => {
+    expect(classifyPackagingFormat('ซอง', 'มาม่า ต้มยำกุ้ง แพ็ค 10')).toBe('ซอง');
+    expect(classifyPackagingFormat('ถ้วย/คัพ', 'มาม่า คัพ 60 ก.')).toBe('ถ้วย');
+    expect(classifyPackagingFormat('', 'มาม่า บิ๊กชาม รสหมูสับ')).toBe('ชาม');
+    expect(classifyPackagingFormat('', 'มาม่า Big Bowl 90 ก.')).toBe('ชาม');
+
+    const stats = buildPackagingDiscountComparison([
+      { color: 'ซอง', itemName: 'มาม่า แพ็ค 10', discPercent: 6, discAmount: 4, unitPrice: 6.1 },
+      { color: 'ซอง', itemName: 'มาม่า ซอง', discPercent: 10, discAmount: 1, unitPrice: 6.0 },
+      { color: 'ถ้วย/คัพ', itemName: 'มาม่า คัพ', discPercent: 15, discAmount: 2, unitPrice: 12.0 },
+      { color: 'ชาม', itemName: 'มาม่า บิ๊กชาม', discPercent: 20, discAmount: 5, unitPrice: 20.0 },
+    ]);
+
+    expect(stats[0].format).toBe('ชาม');
+    expect(stats[0].avgDiscPercent).toBe(20);
+    expect(stats[1].format).toBe('ถ้วย');
+    expect(stats[1].avgDiscPercent).toBe(15);
+    expect(stats[2].format).toBe('ซอง');
+    expect(stats[2].avgDiscPercent).toBe(8);
   });
 });
 

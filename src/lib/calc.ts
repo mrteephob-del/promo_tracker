@@ -933,3 +933,185 @@ export function buildFrequencyAnalytics(rows: any[]): FrequencyAnalyticsResult {
   };
 }
 
+export type PackagingFormat = 'ซอง' | 'ถ้วย' | 'ชาม';
+
+export interface PackagingDiscountStat<T = any> {
+  format: PackagingFormat;
+  label: string;
+  icon: string;
+  count: number;
+  avgDiscPercent: number;
+  maxDiscPercent: number;
+  avgDiscAmount: number;
+  avgUnitPrice: number | null;
+  topDeal: T | null;
+}
+
+/**
+ * จำแนกรูปแบบบรรจุภัณฑ์ของสินค้า: แบบซอง / แบบถ้วย / แบบชาม
+ */
+export function classifyPackagingFormat(
+  color: string = '',
+  itemName: string = '',
+  machanic: string = ''
+): PackagingFormat {
+  const text = `${color} ${itemName} ${machanic}`.toLowerCase();
+
+  // 1. แบบชาม (Bowl)
+  if (
+    text.includes('ชาม') ||
+    text.includes('bowl') ||
+    text.includes('โบวล์') ||
+    text.includes('โบว์ล') ||
+    text.includes('บิ๊กโบว')
+  ) {
+    return 'ชาม';
+  }
+
+  // 2. แบบถ้วย (Cup)
+  if (
+    text.includes('ถ้วย') ||
+    text.includes('คัพ') ||
+    text.includes('cup') ||
+    text.includes('กระป๋อง')
+  ) {
+    return 'ถ้วย';
+  }
+
+  // 3. แบบซอง (Sachet / Pack)
+  return 'ซอง';
+}
+
+/**
+ * เปรียบเทียบส่วนลดเฉลี่ยและสถิติโปรโมชั่นแยกตามรูปแบบสินค้า (แบบซอง / แบบถ้วย / แบบชาม)
+ * เรียงลำดับจากรูปแบบที่ลดราคาเฉลี่ยเยอะที่สุด → น้อยที่สุด
+ */
+export function buildPackagingDiscountComparison<
+  T extends {
+    color?: string;
+    itemName?: string;
+    machanic?: string;
+    discPercent?: number;
+    discAmount?: number;
+    unitPrice?: number | null;
+  }
+>(rows: T[]): PackagingDiscountStat<T>[] {
+  const meta: Record<PackagingFormat, { label: string; icon: string }> = {
+    ซอง: { label: 'แบบซอง', icon: '📦' },
+    ถ้วย: { label: 'แบบถ้วย', icon: '🥤' },
+    ชาม: { label: 'แบบชาม', icon: '🍜' },
+  };
+
+  const buckets: Record<
+    PackagingFormat,
+    {
+      count: number;
+      discPercentSum: number;
+      discPercentCount: number;
+      maxDiscPercent: number;
+      discAmountSum: number;
+      discAmountCount: number;
+      unitSum: number;
+      unitCount: number;
+      topDeal: T | null;
+    }
+  > = {
+    ซอง: {
+      count: 0,
+      discPercentSum: 0,
+      discPercentCount: 0,
+      maxDiscPercent: 0,
+      discAmountSum: 0,
+      discAmountCount: 0,
+      unitSum: 0,
+      unitCount: 0,
+      topDeal: null,
+    },
+    ถ้วย: {
+      count: 0,
+      discPercentSum: 0,
+      discPercentCount: 0,
+      maxDiscPercent: 0,
+      discAmountSum: 0,
+      discAmountCount: 0,
+      unitSum: 0,
+      unitCount: 0,
+      topDeal: null,
+    },
+    ชาม: {
+      count: 0,
+      discPercentSum: 0,
+      discPercentCount: 0,
+      maxDiscPercent: 0,
+      discAmountSum: 0,
+      discAmountCount: 0,
+      unitSum: 0,
+      unitCount: 0,
+      topDeal: null,
+    },
+  };
+
+  for (const r of rows) {
+    const fmt = classifyPackagingFormat(r.color, r.itemName, r.machanic);
+    const b = buckets[fmt];
+    b.count++;
+
+    const dp = typeof r.discPercent === 'number' && !Number.isNaN(r.discPercent) ? r.discPercent : 0;
+    const da = typeof r.discAmount === 'number' && !Number.isNaN(r.discAmount) ? r.discAmount : 0;
+
+    if (dp > 0) {
+      b.discPercentSum += dp;
+      b.discPercentCount++;
+      if (dp > b.maxDiscPercent) b.maxDiscPercent = dp;
+    }
+
+    if (da > 0) {
+      b.discAmountSum += da;
+      b.discAmountCount++;
+    }
+
+    if (r.unitPrice && r.unitPrice > 0) {
+      b.unitSum += r.unitPrice;
+      b.unitCount++;
+    }
+
+    if (
+      !b.topDeal ||
+      dp > (b.topDeal.discPercent || 0) ||
+      (dp === (b.topDeal.discPercent || 0) &&
+        (r.unitPrice || Infinity) < (b.topDeal.unitPrice || Infinity))
+    ) {
+      b.topDeal = r;
+    }
+  }
+
+  const results: PackagingDiscountStat<T>[] = (['ซอง', 'ถ้วย', 'ชาม'] as PackagingFormat[]).map(
+    (fmt) => {
+      const b = buckets[fmt];
+      return {
+        format: fmt,
+        label: meta[fmt].label,
+        icon: meta[fmt].icon,
+        count: b.count,
+        avgDiscPercent:
+          b.discPercentCount > 0 ? Number((b.discPercentSum / b.discPercentCount).toFixed(1)) : 0,
+        maxDiscPercent: b.maxDiscPercent,
+        avgDiscAmount:
+          b.discAmountCount > 0 ? Number((b.discAmountSum / b.discAmountCount).toFixed(2)) : 0,
+        avgUnitPrice: b.unitCount > 0 ? Number((b.unitSum / b.unitCount).toFixed(2)) : null,
+        topDeal: b.topDeal,
+      };
+    }
+  );
+
+  // เรียงรูปแบบที่มีรายการก่อน ตามส่วนลดเฉลี่ยสูง -> ต่ำ (ถ้าไม่มีรายการไว้ท้ายสุด)
+  return results.sort((a, b) => {
+    if (a.count > 0 && b.count === 0) return -1;
+    if (a.count === 0 && b.count > 0) return 1;
+    if (b.avgDiscPercent !== a.avgDiscPercent) return b.avgDiscPercent - a.avgDiscPercent;
+    if (b.maxDiscPercent !== a.maxDiscPercent) return b.maxDiscPercent - a.maxDiscPercent;
+    return b.count - a.count;
+  });
+}
+
+

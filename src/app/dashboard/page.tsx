@@ -85,6 +85,7 @@ import {
   BrandFrequencyItem,
   StoreFrequencyItem,
   RepeatedSKUItem,
+  buildPackagingDiscountComparison,
 } from '@/lib/calc';
 
 function getGoogleDriveThumbUrl(url?: string, size: string = 'w400'): string {
@@ -1262,6 +1263,11 @@ export default function DashboardPage() {
       }))
       .sort((a, b) => a.avgUnitPrice - b.avgUnitPrice)
       .slice(0, 6);
+  }, [filteredList]);
+
+  // สถิติเปรียบเทียบส่วนลดแยกตามรูปแบบบรรจุภัณฑ์ (แบบซอง / แบบถ้วย / แบบชาม) เมื่อกดเลือกดูรายแบรนด์
+  const packagingDiscountStats = useMemo(() => {
+    return buildPackagingDiscountComparison(filteredList);
   }, [filteredList]);
 
   // สถิติเปรียบเทียบร้านค้า (Store Comparison)
@@ -2726,55 +2732,243 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              {/* Chart 2: Price War Benchmark (Average Price per Sachet/Unit) */}
-              <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-xs flex flex-col h-full justify-between">
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                      <DollarSign className="w-4 h-4 text-emerald-600" />
-                      <span>สงครามราคา: ราคาเฉลี่ยต่อหน่วยตามแบรนด์ (Unit Price Benchmark)</span>
-                    </h3>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      ราคาเฉลี่ยต่อซอง/หน่วย หลังหักโปรโมชั่น (ยิ่งต่ำ ยิ่งคุ้มค่าต่อผู้บริโภค)
-                    </p>
+              {/* Chart 2: Price War Benchmark (ทั้งหมด) OR Packaging Format Discount Comparison (เมื่อเลือกดูรายแบรนด์ เช่น มาม่า) */}
+              {selectedBrand !== 'all' ? (
+                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-xs flex flex-col h-full justify-between">
+                  <div className="flex items-start justify-between gap-2 mb-4">
+                    <div>
+                      <h3 className="text-sm font-black text-slate-900 flex items-center gap-2 flex-wrap">
+                        <Percent className="w-4 h-4 text-rose-600 shrink-0" />
+                        <span>เปรียบเทียบส่วนลด {selectedBrand}: แบบซอง vs ถ้วย vs ชาม</span>
+                      </h3>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        เปรียบเทียบว่าแบบซอง แบบถ้วย หรือแบบชาม แบบไหนลดราคาเยอะกว่ากัน (เรียงจากลดเฉลี่ยมาก → น้อย)
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedBrand('all')}
+                      className="text-[11px] font-bold text-sky-700 hover:text-sky-900 bg-sky-50 hover:bg-sky-100 px-2.5 py-1 rounded-full border border-sky-200 transition-colors cursor-pointer shrink-0"
+                      title="กลับไปดูเปรียบเทียบทุกแบรนด์"
+                    >
+                      ดูทุกแบรนด์
+                    </button>
+                  </div>
+
+                  {/* Packaging Format Discount Bars */}
+                  <div className="flex-1 flex flex-col justify-center space-y-3.5 py-1">
+                    {(() => {
+                      const activeFormats = packagingDiscountStats.filter((p) => p.count > 0);
+                      const maxDisc = Math.max(...activeFormats.map((p) => p.avgDiscPercent), 1);
+
+                      return packagingDiscountStats.map((pkg, idx) => {
+                        const hasDeals = pkg.count > 0;
+                        const isTopDiscount = hasDeals && idx === 0;
+                        const isLowestAmongActive =
+                          hasDeals && activeFormats.length > 1 && idx === activeFormats.length - 1;
+                        const widthPercent = hasDeals
+                          ? Math.min(100, Math.max(12, (pkg.avgDiscPercent / maxDisc) * 100))
+                          : 0;
+
+                        return (
+                          <div
+                            key={pkg.format}
+                            onClick={() => pkg.topDeal && setSelectedProductModal(pkg.topDeal)}
+                            className={`p-3 rounded-2xl border transition-all ${
+                              !hasDeals
+                                ? 'bg-slate-50/60 border-slate-100 opacity-65'
+                                : isTopDiscount
+                                ? 'bg-gradient-to-r from-rose-50/70 to-amber-50/50 border-rose-200/90 hover:border-rose-300 cursor-pointer shadow-2xs'
+                                : 'bg-slate-50/80 border-slate-200/70 hover:border-sky-300 cursor-pointer'
+                            }`}
+                            title={
+                              pkg.topDeal
+                                ? `คลิกเพื่อดูดีลที่ลดแรงที่สุดของ${pkg.label}`
+                                : `ยังไม่มีรายการโปรโมชั่น${pkg.label}`
+                            }
+                          >
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span
+                                  className={`w-6 h-6 rounded-lg text-xs font-black flex items-center justify-center shrink-0 ${
+                                    isTopDiscount
+                                      ? 'bg-rose-500 text-white shadow-2xs'
+                                      : hasDeals
+                                      ? 'bg-sky-100 text-[#0f2b5c]'
+                                      : 'bg-slate-200 text-slate-400'
+                                  }`}
+                                >
+                                  {hasDeals ? idx + 1 : '-'}
+                                </span>
+                                <span className="text-base leading-none">{pkg.icon}</span>
+                                <span className="font-black text-slate-900">{pkg.label}</span>
+                                <span className="text-[11px] font-bold text-slate-500 bg-white px-2 py-0.5 rounded-md border border-slate-200/80">
+                                  {pkg.count} ดีล
+                                </span>
+                                {isTopDiscount && (
+                                  <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white">
+                                    🔥 ลดเยอะสุด
+                                  </span>
+                                )}
+                                {isLowestAmongActive && (
+                                  <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/80 text-slate-600">
+                                    ลดน้อยกว่า
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="text-right shrink-0">
+                                {hasDeals ? (
+                                  <div className="flex items-baseline gap-1 justify-end">
+                                    <span className="text-[11px] font-semibold text-slate-500">ลดเฉลี่ย</span>
+                                    <span
+                                      className={`text-base sm:text-lg font-black ${
+                                        isTopDiscount ? 'text-rose-600' : 'text-slate-900'
+                                      }`}
+                                    >
+                                      -{pkg.avgDiscPercent}%
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <span className="text-[11px] font-bold text-slate-400">
+                                    ยังไม่มีรายการโปร
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Progress Bar */}
+                            <div className="w-full h-3 bg-white rounded-full overflow-hidden mt-2 border border-slate-200/60">
+                              {hasDeals && (
+                                <div
+                                  className={`h-full rounded-full transition-all duration-700 ${
+                                    isTopDiscount
+                                      ? 'bg-gradient-to-r from-rose-500 via-orange-500 to-amber-500'
+                                      : 'bg-gradient-to-r from-[#0f2b5c] to-sky-500'
+                                  }`}
+                                  style={{ width: `${widthPercent}%` }}
+                                />
+                              )}
+                            </div>
+
+                            {/* Secondary Metrics */}
+                            {hasDeals && (
+                              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                                  <span>
+                                    ลดสูงสุด:{' '}
+                                    <strong className="text-rose-600">-{pkg.maxDiscPercent}%</strong>
+                                  </span>
+                                  <span>
+                                    ประหยัดเฉลี่ย:{' '}
+                                    <strong className="text-slate-800">฿{pkg.avgDiscAmount}</strong>
+                                  </span>
+                                  {pkg.avgUnitPrice !== null && (
+                                    <span>
+                                      เฉลี่ยต่อหน่วย:{' '}
+                                      <strong className="text-emerald-700">
+                                        ฿{pkg.avgUnitPrice}/{pkg.format}
+                                      </strong>
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="text-[10px] font-bold text-sky-700">
+                                  ดูดีลลดแรงสุด ↗
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      });
+                    })()}
+                  </div>
+
+                  {/* Bottom Summary Verdict */}
+                  <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2 mt-3">
+                    {(() => {
+                      const active = packagingDiscountStats.filter((p) => p.count > 0);
+                      if (active.length >= 2) {
+                        const top = active[0];
+                        const bottom = active[active.length - 1];
+                        const diff = Number((top.avgDiscPercent - bottom.avgDiscPercent).toFixed(1));
+                        return (
+                          <>
+                            <span className="font-bold text-slate-700">
+                              💡 สรุป: <strong className="text-rose-600">{top.label}</strong> ลดเฉลี่ยเยอะสุด (-{top.avgDiscPercent}%)
+                              {diff > 0
+                                ? ` มากกว่า${bottom.label} (+${diff}%)`
+                                : ` เท่ากับ${bottom.label}`}
+                            </span>
+                            <span className="font-semibold text-rose-600">
+                              อันดับ 1 = ลดราคาเฉลี่ยเยอะสุด
+                            </span>
+                          </>
+                        );
+                      }
+                      if (active.length === 1) {
+                        return (
+                          <>
+                            <span className="font-bold text-slate-700">
+                              💡 พบเฉพาะ <strong>{active[0].label}</strong> ({active[0].count} ดีล · ลดเฉลี่ย -{active[0].avgDiscPercent}%)
+                            </span>
+                            <span className="text-slate-400">คลิกที่การ์ดเพื่อดูรายละเอียด</span>
+                          </>
+                        );
+                      }
+                      return <span>ไม่มีข้อมูลส่วนลดของแบรนด์นี้</span>;
+                    })()}
                   </div>
                 </div>
+              ) : (
+                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-xs flex flex-col h-full justify-between">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                        <DollarSign className="w-4 h-4 text-emerald-600" />
+                        <span>สงครามราคา: ราคาเฉลี่ยต่อหน่วยตามแบรนด์ (Unit Price Benchmark)</span>
+                      </h3>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        ราคาเฉลี่ยต่อซอง/หน่วย หลังหักโปรโมชั่น (ยิ่งต่ำ ยิ่งคุ้มค่าต่อผู้บริโภค)
+                      </p>
+                    </div>
+                  </div>
 
-                {/* Horizontal Benchmark Bars */}
-                <div className="flex-1 flex flex-col justify-center space-y-3.5 py-1">
-                  {brandPriceBenchmark.map((b, idx) => {
-                    const maxPrice = Math.max(...brandPriceBenchmark.map((x) => x.avgUnitPrice), 1);
-                    const widthPercent = Math.min(100, Math.max(15, (b.avgUnitPrice / maxPrice) * 100));
+                  {/* Horizontal Benchmark Bars */}
+                  <div className="flex-1 flex flex-col justify-center space-y-3.5 py-1">
+                    {brandPriceBenchmark.map((b, idx) => {
+                      const maxPrice = Math.max(...brandPriceBenchmark.map((x) => x.avgUnitPrice), 1);
+                      const widthPercent = Math.min(100, Math.max(15, (b.avgUnitPrice / maxPrice) * 100));
 
-                    return (
-                      <div key={idx} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs font-semibold">
-                          <span className="font-bold text-slate-800 flex items-center gap-1.5">
-                            <span className="w-5 h-5 rounded-lg bg-emerald-50 text-emerald-700 text-[10px] font-black flex items-center justify-center">
-                              {idx + 1}
+                      return (
+                        <div key={idx} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs font-semibold">
+                            <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                              <span className="w-5 h-5 rounded-lg bg-emerald-50 text-emerald-700 text-[10px] font-black flex items-center justify-center">
+                                {idx + 1}
+                              </span>
+                              <span>{b.brand}</span>
                             </span>
-                            <span>{b.brand}</span>
-                          </span>
-                          <span className="font-black text-slate-900">
-                            {b.avgUnitPrice} <span className="text-[11px] font-normal text-slate-500">บาท/หน่วย</span>
-                          </span>
+                            <span className="font-black text-slate-900">
+                              {b.avgUnitPrice} <span className="text-[11px] font-normal text-slate-500">บาท/หน่วย</span>
+                            </span>
+                          </div>
+                          <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-700"
+                              style={{ width: `${widthPercent}%` }}
+                            />
+                          </div>
                         </div>
-                        <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-700"
-                            style={{ width: `${widthPercent}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
 
-                <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between mt-auto">
-                  <span>* คำนวณจากราคาโปรโมชั่นหารด้วยจำนวนซอง/ชิ้นในแพ็ค</span>
-                  <span className="font-semibold text-emerald-700">ลำดับที่ 1 = ถูกและคุ้มสุด</span>
+                  <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between mt-auto">
+                    <span>* คำนวณจากราคาโปรโมชั่นหารด้วยจำนวนซอง/ชิ้นในแพ็ค</span>
+                    <span className="font-semibold text-emerald-700">ลำดับที่ 1 = ถูกและคุ้มสุด</span>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* Store Comparison & Promotion Mechanics Cards */}
