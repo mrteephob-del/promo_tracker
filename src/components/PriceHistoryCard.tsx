@@ -10,7 +10,7 @@ interface PriceHistoryCardProps {
 }
 
 export default function PriceHistoryCard({ item, allItems }: PriceHistoryCardProps) {
-  const [hoveredPoint, setHoveredPoint] = useState<any | null>(null);
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
   const historyData = useMemo(() => {
     if (!item || !item.brand) return null;
@@ -86,24 +86,36 @@ export default function PriceHistoryCard({ item, allItems }: PriceHistoryCardPro
 
   const { points, minPrice, maxPrice, avgPrice, currentUnitPrice, isAllTimeLow, diffFromAvg, percentDiffFromAvg } = historyData;
 
-  // คำนวณพิกัดสำหรับ SVG Chart
-  const svgWidth = 460;
-  const svgHeight = 140;
-  const paddingX = 35;
-  const paddingY = 25;
+  // คำนวณพิกัดสำหรับ SVG Chart (แยก padding ซ้าย/ขวา/บน/ล่าง ชัดเจนเพื่อไม่ให้ตัวอักษรชนกัน)
+  const svgWidth = 480;
+  const svgHeight = 156;
+  const paddingLeft = 36;
+  const paddingRight = 52;
+  const paddingTop = 28;
+  const paddingBottom = 26;
 
+  const plotWidth = svgWidth - paddingLeft - paddingRight;
+  const plotHeight = svgHeight - paddingTop - paddingBottom;
   const priceRange = maxPrice - minPrice || 1;
+
   const getX = (idx: number) => {
-    if (points.length === 1) return svgWidth / 2;
-    return paddingX + (idx / (points.length - 1)) * (svgWidth - paddingX * 2);
+    if (points.length === 1) return paddingLeft + plotWidth / 2;
+    return paddingLeft + (idx / (points.length - 1)) * plotWidth;
   };
   const getY = (price: number) => {
-    return svgHeight - paddingY - ((price - minPrice) / priceRange) * (svgHeight - paddingY * 2);
+    if (maxPrice === minPrice) return paddingTop + plotHeight / 2;
+    return paddingTop + plotHeight - ((price - minPrice) / priceRange) * plotHeight;
   };
 
   const avgY = getY(avgPrice);
 
   const polylinePoints = points.map((p, idx) => `${getX(idx)},${getY(p.unitPrice)}`).join(' ');
+  const areaPoints =
+    points.length > 1
+      ? `${getX(0)},${paddingTop + plotHeight} ${polylinePoints} ${getX(points.length - 1)},${paddingTop + plotHeight}`
+      : '';
+
+  const hoveredPoint = hoveredIdx !== null ? points[hoveredIdx] ?? null : null;
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4 shadow-2xs">
@@ -175,34 +187,77 @@ export default function PriceHistoryCard({ item, allItems }: PriceHistoryCardPro
       </div>
 
       {/* SVG Price Trend Line Chart */}
-      <div className="relative bg-slate-50/70 rounded-2xl p-3 border border-slate-100">
-        <div className="flex items-center justify-between text-[10px] text-slate-400 font-bold mb-1 px-1">
-          <span>แนวโน้มราคาเฉลี่ยต่อหน่วยตามรอบโปรโมชั่น:</span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-3 h-0.5 border-t border-dashed border-slate-400 inline-block" />
-            <span>เส้นราคาเฉลี่ย (฿{avgPrice.toFixed(2)})</span>
+      <div className="relative bg-slate-50/80 rounded-2xl p-3.5 border border-slate-200/70">
+        <div className="flex items-center justify-between text-[11px] text-slate-500 font-semibold mb-1.5 px-1">
+          <span>แนวโน้มราคาเฉลี่ยต่อหน่วยตามรอบโปรโมชั่น</span>
+          <span className="flex items-center gap-1.5 text-slate-400">
+            <span className="w-3.5 h-0.5 border-t border-dashed border-slate-400 inline-block" />
+            <span>ราคาเฉลี่ย ฿{avgPrice.toFixed(2)}</span>
           </span>
         </div>
 
         <div className="w-full overflow-x-auto">
-          <svg className="w-full h-36 min-w-[340px]" viewBox={`0 0 ${svgWidth} ${svgHeight}`}>
-            {/* Grid Lines */}
-            <line x1={paddingX} y1={paddingY} x2={svgWidth - paddingX} y2={paddingY} stroke="#e2e8f0" strokeWidth="1" strokeDasharray="3 3" />
-            <line x1={paddingX} y1={svgHeight - paddingY} x2={svgWidth - paddingX} y2={svgHeight - paddingY} stroke="#e2e8f0" strokeWidth="1" />
+          <svg
+            className="w-full h-40 min-w-[340px] select-none"
+            viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+            onMouseLeave={() => setHoveredIdx(null)}
+          >
+            <defs>
+              <linearGradient id="priceAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#0284c7" stopOpacity="0.16" />
+                <stop offset="100%" stopColor="#0284c7" stopOpacity="0.01" />
+              </linearGradient>
+            </defs>
+
+            {/* Horizontal Grid Lines */}
+            <line
+              x1={paddingLeft}
+              y1={paddingTop}
+              x2={svgWidth - paddingRight}
+              y2={paddingTop}
+              stroke="#e2e8f0"
+              strokeWidth="1"
+              strokeDasharray="3 3"
+            />
+            <line
+              x1={paddingLeft}
+              y1={paddingTop + plotHeight / 2}
+              x2={svgWidth - paddingRight}
+              y2={paddingTop + plotHeight / 2}
+              stroke="#f1f5f9"
+              strokeWidth="1"
+            />
+            <line
+              x1={paddingLeft}
+              y1={paddingTop + plotHeight}
+              x2={svgWidth - paddingRight}
+              y2={paddingTop + plotHeight}
+              stroke="#e2e8f0"
+              strokeWidth="1"
+            />
 
             {/* Average Benchmark Dashed Line */}
             <line
-              x1={paddingX}
+              x1={paddingLeft}
               y1={avgY}
-              x2={svgWidth - paddingX}
+              x2={svgWidth - paddingRight}
               y2={avgY}
               stroke="#94a3b8"
-              strokeWidth="1.5"
+              strokeWidth="1.25"
               strokeDasharray="4 4"
             />
-            <text x={svgWidth - paddingX + 2} y={avgY + 3} fill="#94a3b8" fontSize="9" fontWeight="bold">
+            <text
+              x={svgWidth - paddingRight + 6}
+              y={avgY + 3}
+              fill="#64748b"
+              fontSize="9"
+              fontWeight="700"
+            >
               Avg
             </text>
+
+            {/* Subtle Area Fill under Line */}
+            {areaPoints && <polygon points={areaPoints} fill="url(#priceAreaGrad)" />}
 
             {/* Price Line */}
             {points.length > 1 && (
@@ -216,42 +271,79 @@ export default function PriceHistoryCard({ item, allItems }: PriceHistoryCardPro
               />
             )}
 
-            {/* Data Points */}
+            {/* Vertical Hover Guide Line */}
+            {hoveredIdx !== null && points[hoveredIdx] && (
+              <line
+                x1={getX(hoveredIdx)}
+                y1={paddingTop - 4}
+                x2={getX(hoveredIdx)}
+                y2={paddingTop + plotHeight}
+                stroke="#0f2b5c"
+                strokeWidth="1"
+                strokeDasharray="2 3"
+                opacity="0.35"
+                pointerEvents="none"
+              />
+            )}
+
+            {/* Data Points (No CSS transform/scale or animate-ping on SVG circles to prevent coordinate jump) */}
             {points.map((p, idx) => {
               const cx = getX(idx);
               const cy = getY(p.unitPrice);
               const isLowest = p.unitPrice === minPrice;
               const isCurrent = idx === points.length - 1;
+              const isHovered = hoveredIdx === idx;
+              const dotColor = isLowest ? '#10b981' : isCurrent ? '#f59e0b' : '#0284c7';
+              const labelColor = isHovered ? '#0f2b5c' : isLowest ? '#059669' : '#334155';
+              // วางป้ายราคาด้านบนจุด (หรือด้านล่างหากจุดอยู่ใกล้เส้น avg มากจนเสี่ยงทับ)
+              const labelY = cy - 11;
 
               return (
-                <g key={p.id || idx} className="cursor-pointer" onMouseEnter={() => setHoveredPoint(p)} onMouseLeave={() => setHoveredPoint(null)}>
-                  {/* Outer Pulse for Lowest / Current */}
-                  {(isLowest || isCurrent) && (
+                <g
+                  key={p.id || idx}
+                  className="cursor-pointer"
+                  onMouseEnter={() => setHoveredIdx(idx)}
+                  onClick={() => setHoveredIdx(isHovered ? null : idx)}
+                >
+                  {/* Wide invisible hit target so hover never flickers */}
+                  <circle cx={cx} cy={cy} r={18} fill="transparent" />
+
+                  {/* Static centered halo ring (stays perfectly centered on cx, cy) */}
+                  {(isHovered || isLowest || isCurrent) && (
                     <circle
                       cx={cx}
                       cy={cy}
-                      r="7"
-                      fill={isLowest ? '#10b981' : '#f59e0b'}
-                      opacity="0.25"
-                      className="animate-ping"
+                      r={isHovered ? 12 : 9}
+                      fill={dotColor}
+                      opacity={isHovered ? 0.22 : 0.14}
+                      pointerEvents="none"
                     />
                   )}
+
+                  {/* Main Dot */}
                   <circle
                     cx={cx}
                     cy={cy}
-                    r={isLowest || isCurrent ? 5.5 : 4}
-                    fill={isLowest ? '#10b981' : isCurrent ? '#f59e0b' : '#0284c7'}
+                    r={isHovered ? 6.5 : isLowest || isCurrent ? 5 : 4}
+                    fill={dotColor}
                     stroke="#ffffff"
                     strokeWidth="2"
-                    className="hover:scale-125 transition-transform"
+                    pointerEvents="none"
                   />
+
+                  {/* Price Label with clean white halo so it never clashes with lines */}
                   <text
                     x={cx}
-                    y={cy - 8}
+                    y={labelY}
                     textAnchor="middle"
-                    fill={isLowest ? '#059669' : '#334155'}
-                    fontSize="9"
-                    fontWeight="bold"
+                    fill={labelColor}
+                    fontSize={isHovered ? '10.5' : '9.5'}
+                    fontWeight="700"
+                    paintOrder="stroke"
+                    stroke="#f8fafc"
+                    strokeWidth="3.5"
+                    strokeLinejoin="round"
+                    pointerEvents="none"
                   >
                     ฿{p.unitPrice.toFixed(1)}
                   </text>
@@ -261,20 +353,30 @@ export default function PriceHistoryCard({ item, allItems }: PriceHistoryCardPro
           </svg>
         </div>
 
-        {/* Hover Tooltip Details */}
-        {hoveredPoint && (
-          <div className="mt-2 p-2 rounded-xl bg-slate-900 text-white text-xs flex items-center justify-between animate-in fade-in">
-            <div className="flex items-center gap-2">
-              <StoreLogo store={hoveredPoint.store} className="w-4 h-4" />
-              <span className="font-bold">{hoveredPoint.store}</span>
-              <span className="text-slate-400">({hoveredPoint.period})</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-amber-300 font-black">฿{hoveredPoint.unitPrice.toFixed(2)}/หน่วย</span>
-              <span className="text-slate-400 text-[10px]">(ป้าย ฿{hoveredPoint.proPrice})</span>
-            </div>
-          </div>
-        )}
+        {/* Fixed-Height Hover Details Strip (ป้องกันหน้าจอกระตุกขึ้นลงตอนเอาเมาส์ชี้) */}
+        <div className="mt-2 min-h-[42px] px-3 py-2 rounded-xl border transition-colors flex items-center justify-between gap-2 text-xs bg-white border-slate-200/80">
+          {hoveredPoint ? (
+            <>
+              <div className="flex items-center gap-2 min-w-0">
+                <StoreLogo store={hoveredPoint.store} className="w-4 h-4 shrink-0" />
+                <span className="font-bold text-slate-900 shrink-0">{hoveredPoint.store}</span>
+                <span className="text-slate-400 truncate">({hoveredPoint.period})</span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[#0f2b5c] font-black">
+                  ฿{hoveredPoint.unitPrice.toFixed(2)}/หน่วย
+                </span>
+                <span className="text-slate-400 text-[11px]">
+                  ป้าย ฿{hoveredPoint.proPrice} (แพ็ค {hoveredPoint.packSize})
+                </span>
+              </div>
+            </>
+          ) : (
+            <span className="text-[11px] text-slate-400 w-full text-center">
+              เลื่อนเมาส์หรือแตะที่จุดบนกราฟเพื่อดูรายละเอียดห้างและช่วงโปรโมชั่น
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Past Promotions Timeline */}
@@ -283,35 +385,45 @@ export default function PriceHistoryCard({ item, allItems }: PriceHistoryCardPro
           ประวัติรอบโปรโมชั่นที่เคยตรวจพบ ({points.length} รายการ):
         </span>
         <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-          {[...points].reverse().map((p, i) => (
-            <div
-              key={p.id || i}
-              className="p-2.5 rounded-xl border border-slate-100 bg-slate-50/60 hover:bg-white hover:border-slate-200 transition-all flex items-center justify-between text-xs gap-2"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <StoreLogo store={p.store} className="w-4 h-4 shrink-0" />
-                <div className="min-w-0">
-                  <span className="font-bold text-slate-800 block truncate">{p.store}</span>
-                  <span className="text-[10px] text-slate-400 flex items-center gap-1">
-                    <Calendar className="w-3 h-3 text-slate-300 shrink-0" />
-                    <span>{p.period}</span>
-                  </span>
+          {[...points].reverse().map((p, revIdx) => {
+            const origIdx = points.length - 1 - revIdx;
+            const isHighlighted = hoveredIdx === origIdx;
+            return (
+              <div
+                key={p.id || revIdx}
+                onMouseEnter={() => setHoveredIdx(origIdx)}
+                onMouseLeave={() => setHoveredIdx(null)}
+                className={`p-2.5 rounded-xl border transition-colors flex items-center justify-between text-xs gap-2 cursor-pointer ${
+                  isHighlighted
+                    ? 'bg-sky-50/70 border-sky-300'
+                    : 'border-slate-100 bg-slate-50/60 hover:bg-white hover:border-slate-200'
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <StoreLogo store={p.store} className="w-4 h-4 shrink-0" />
+                  <div className="min-w-0">
+                    <span className="font-bold text-slate-800 block truncate">{p.store}</span>
+                    <span className="text-[10px] text-slate-400 flex items-center gap-1">
+                      <Calendar className="w-3 h-3 text-slate-300 shrink-0" />
+                      <span>{p.period}</span>
+                    </span>
+                  </div>
                 </div>
-              </div>
 
-              <div className="text-right shrink-0">
-                <div className="flex items-baseline gap-1 justify-end">
-                  <span className={`font-black ${p.unitPrice === minPrice ? 'text-emerald-600' : 'text-slate-900'}`}>
-                    ฿{p.unitPrice.toFixed(2)}
+                <div className="text-right shrink-0">
+                  <div className="flex items-baseline gap-1 justify-end">
+                    <span className={`font-black ${p.unitPrice === minPrice ? 'text-emerald-600' : 'text-slate-900'}`}>
+                      ฿{p.unitPrice.toFixed(2)}
+                    </span>
+                    <span className="text-[10px] text-slate-400">/หน่วย</span>
+                  </div>
+                  <span className="text-[10px] text-slate-500 block">
+                    ป้าย ฿{p.proPrice} (แพ็ค {p.packSize})
                   </span>
-                  <span className="text-[10px] text-slate-400">/หน่วย</span>
                 </div>
-                <span className="text-[10px] text-slate-500 block">
-                  ป้าย ฿{p.proPrice} (แพ็ค {p.packSize})
-                </span>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>
