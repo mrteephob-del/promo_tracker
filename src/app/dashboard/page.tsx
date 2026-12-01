@@ -786,6 +786,7 @@ export default function DashboardPage() {
   // ตัวกรอง
   const [selectedStore, setSelectedStore] = useState<string>('all');
   const [selectedBrand, setSelectedBrand] = useState<string>('all');
+  const [isViewingOtherBrands, setIsViewingOtherBrands] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [instantRadarQuery, setInstantRadarQuery] = useState<string>('');
 
@@ -1031,8 +1032,8 @@ export default function DashboardPage() {
     return Array.from(b).sort();
   }, [rawList]);
 
-  // รายการหลังกรอง
-  const filteredList = useMemo(() => {
+  // รายการหลังกรอง (ไม่รวมตัวกรองแบรนด์ เพื่อใช้แสดงรายชื่อแบรนด์อื่นๆ ที่เหลือได้ตลอดแม้กำลังเลือกแบรนด์อยู่)
+  const filteredListWithoutBrand = useMemo(() => {
     return rawList.filter((item) => {
       if (selectedSubCategory !== 'all' && item.subCategory !== selectedSubCategory) return false;
       if (selectedStore !== 'all') {
@@ -1044,7 +1045,6 @@ export default function DashboardPage() {
           return false;
         }
       }
-      if (selectedBrand !== 'all' && item.brand !== selectedBrand) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const text = `${item.itemName} ${item.brand} ${item.store} ${item.machanic} ${item.subCategory}`.toLowerCase();
@@ -1052,7 +1052,13 @@ export default function DashboardPage() {
       }
       return true;
     });
-  }, [rawList, selectedSubCategory, selectedStore, selectedBrand, searchQuery]);
+  }, [rawList, selectedSubCategory, selectedStore, searchQuery]);
+
+  // รายการหลังกรอง
+  const filteredList = useMemo(() => {
+    if (selectedBrand === 'all') return filteredListWithoutBrand;
+    return filteredListWithoutBrand.filter((item) => item.brand === selectedBrand);
+  }, [filteredListWithoutBrand, selectedBrand]);
 
   // คำนวณสินค้ารุ่นเดียวกันที่ขายข้ามห้าง (Cross-Store SKU Comparison)
   const crossStoreList = useMemo(() => {
@@ -1189,7 +1195,7 @@ export default function DashboardPage() {
     const counts: Record<string, number> = {};
     const brandItems: Record<string, any[]> = {};
     filteredList.forEach((r) => {
-      const b = r.brand || 'อื่นๆ';
+      const b = r.brand || 'ไม่ระบุแบรนด์';
       counts[b] = (counts[b] || 0) + 1;
       if (!brandItems[b]) brandItems[b] = [];
       brandItems[b].push(r);
@@ -1197,10 +1203,28 @@ export default function DashboardPage() {
 
     const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
     const top5 = sorted.slice(0, 5);
-    const other = sorted.slice(5).reduce((acc, curr) => acc + curr[1], 0);
+    const otherEntries = sorted.slice(5);
+    const other = otherEntries.reduce((acc, curr) => acc + curr[1], 0);
 
-    const merged = [...top5];
-    if (other > 0) merged.push(['อื่นๆ', other]);
+    const merged: { name: string; count: number; isOther: boolean; otherBrandsCount: number; items: any[] }[] = top5.map(
+      ([name, count]) => ({
+        name,
+        count,
+        isOther: false,
+        otherBrandsCount: 0,
+        items: brandItems[name] || [],
+      })
+    );
+    if (other > 0) {
+      const otherItems = otherEntries.flatMap(([bName]) => brandItems[bName] || []);
+      merged.push({
+        name: 'อื่นๆ',
+        count: other,
+        isOther: true,
+        otherBrandsCount: otherEntries.length,
+        items: otherItems,
+      });
+    }
 
     const total = filteredList.length || 1;
     // Thai Government corporate palette: Royal Navy, Sky Blue, Deep Blue, Azure, Teal, Slate
@@ -1208,13 +1232,12 @@ export default function DashboardPage() {
     const medals = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣', '🏷️'];
 
     let accumulatedPercent = 0;
-    return merged.map(([name, count], idx) => {
+    return merged.map(({ name, count, isOther, otherBrandsCount, items }, idx) => {
       const percent = Number(((count / total) * 100).toFixed(1));
       const strokeDashoffset = -accumulatedPercent * 2.1991; // 2 * PI * r (r=35 -> ~219.91)
       accumulatedPercent += percent;
 
-      // คำนวณห้างเด่น & ส่วนลดเฉลี่ยของแบรนด์นี้
-      const items = brandItems[name] || [];
+      // คำนวณห้างเด่น & ส่วนลดเฉลี่ยของแบรนด์นี้ (หรือกลุ่มอื่นๆ)
       const storeCounts: Record<string, number> = {};
       let totalDisc = 0;
       let discCount = 0;
@@ -1239,9 +1262,81 @@ export default function DashboardPage() {
         medal: medals[idx] || '🏷️',
         topStore,
         avgDiscount,
+        isOther,
+        otherBrandsCount,
       };
     });
   }, [filteredList]);
+
+  // รายการแบรนด์ที่เหลือทั้งหมด (อันดับ 6 เป็นต้นไป) สำหรับแสดงเมื่อกดปุ่ม "อื่นๆ"
+  const otherBrandsData = useMemo(() => {
+    const counts: Record<string, number> = {};
+    const brandItems: Record<string, any[]> = {};
+    filteredListWithoutBrand.forEach((r) => {
+      const b = r.brand || 'ไม่ระบุแบรนด์';
+      counts[b] = (counts[b] || 0) + 1;
+      if (!brandItems[b]) brandItems[b] = [];
+      brandItems[b].push(r);
+    });
+
+    const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    const remaining = sorted.slice(5);
+    const remainingTotal = remaining.reduce((sum, [, c]) => sum + c, 0) || 1;
+    const marketTotal = filteredListWithoutBrand.length || 1;
+    const palette = [
+      '#0284c7',
+      '#0d9488',
+      '#4f46e5',
+      '#d97706',
+      '#e11d48',
+      '#7c3aed',
+      '#059669',
+      '#2563eb',
+      '#ea580c',
+      '#64748b',
+    ];
+
+    let accumulatedPercent = 0;
+    return remaining.map(([name, count], idx) => {
+      const percent = Number(((count / remainingTotal) * 100).toFixed(1));
+      const marketPercent = Number(((count / marketTotal) * 100).toFixed(1));
+      const strokeDashoffset = -accumulatedPercent * 2.1991;
+      accumulatedPercent += percent;
+
+      const items = brandItems[name] || [];
+      const storeCounts: Record<string, number> = {};
+      let totalDisc = 0;
+      let discCount = 0;
+      items.forEach((it) => {
+        if (it.store) storeCounts[it.store] = (storeCounts[it.store] || 0) + 1;
+        if (it.discPercent && it.discPercent > 0) {
+          totalDisc += it.discPercent;
+          discCount++;
+        }
+      });
+      const topStoreEntry = Object.entries(storeCounts).sort((a, b) => b[1] - a[1])[0];
+      const topStore = topStoreEntry ? topStoreEntry[0] : '';
+      const avgDiscount = discCount > 0 ? Math.round(totalDisc / discCount) : 0;
+
+      return {
+        rank: idx + 6,
+        name,
+        count,
+        percent,
+        marketPercent,
+        color: palette[idx % palette.length],
+        strokeDasharray: `${percent * 2.1991} 219.91`,
+        strokeDashoffset,
+        topStore,
+        avgDiscount,
+      };
+    });
+  }, [filteredListWithoutBrand]);
+
+  const otherBrandsTotalDeals = useMemo(
+    () => otherBrandsData.reduce((sum, b) => sum + b.count, 0),
+    [otherBrandsData]
+  );
 
   // สถิติเปรียบเทียบราคาเฉลี่ยต่อหน่วยตามแบรนด์ (Unit Price Benchmark)
   const brandPriceBenchmark = useMemo(() => {
@@ -1394,6 +1489,7 @@ export default function DashboardPage() {
     setSelectedSubCategory('all');
     setSelectedStore('all');
     setSelectedBrand('all');
+    setIsViewingOtherBrands(false);
     setSearchQuery('');
   };
 
@@ -2600,139 +2696,310 @@ export default function DashboardPage() {
 
             {/* VISUAL CHARTS SECTION (2 Columns) */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              {/* Chart 1: Donut Chart - Brand Share of Voice */}
+              {/* Chart 1: Donut Chart - Brand Share of Voice (รองรับกด "อื่นๆ" เพื่อแสดงแบรนด์ที่เหลือทั้งหมด) */}
               <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-xs flex flex-col h-full justify-between">
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex items-start justify-between gap-2 mb-2">
                   <div>
-                    <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                      <PieIcon className="w-4 h-4 text-amber-600" />
-                      <span>สัดส่วนแบรนด์ในตลาดโปรโมชั่น (Share of Voice)</span>
+                    <h3 className="text-sm font-black text-slate-900 flex items-center gap-2 flex-wrap">
+                      <PieIcon className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>
+                        {isViewingOtherBrands
+                          ? 'แบรนด์อื่นๆ ที่เหลือในตลาดโปรโมชั่น'
+                          : 'สัดส่วนแบรนด์ในตลาดโปรโมชั่น (Share of Voice)'}
+                      </span>
                     </h3>
                     <p className="text-xs text-slate-400 mt-0.5">
-                      แบรนด์ที่มีรายการโปรโมชั่นหนาแน่นที่สุดในรอบนี้
+                      {isViewingOtherBrands
+                        ? 'เลือกแบรนด์ที่ต้องการด้านล่าง เพื่อแสดงข้อมูลและเปรียบเทียบส่วนลดทันที'
+                        : 'แบรนด์ที่มีรายการโปรโมชั่นหนาแน่นที่สุดในรอบนี้'}
                     </p>
                   </div>
-                  <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
-                    {brandData.length} แบรนด์
-                  </span>
+
+                  {isViewingOtherBrands ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsViewingOtherBrands(false);
+                        setSelectedBrand('all');
+                      }}
+                      className="text-[11px] font-bold text-[#0f2b5c] bg-sky-50 hover:bg-sky-100 px-3 py-1 rounded-full border border-sky-200 transition-colors cursor-pointer shrink-0"
+                    >
+                      ← กลับ Top 5
+                    </button>
+                  ) : (
+                    <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full shrink-0">
+                      {brandData.length} แบรนด์
+                    </span>
+                  )}
                 </div>
 
-                <div className="flex-1 flex flex-col sm:flex-row items-center justify-center gap-6 sm:gap-8 my-auto py-4">
-                  {/* SVG Donut (Expanded & Centered) */}
-                  <div className="relative w-52 h-52 sm:w-60 sm:h-60 lg:w-64 lg:h-64 flex-shrink-0 flex items-center justify-center">
-                    <svg className="w-full h-full transform -rotate-90 drop-shadow-xs" viewBox="0 0 100 100">
-                      <circle
-                        cx="50"
-                        cy="50"
-                        r="35"
-                        fill="transparent"
-                        stroke="#f1f5f9"
-                        strokeWidth="15"
-                      />
-                      {brandData.map((b, i) => (
+                {isViewingOtherBrands ? (
+                  <div className="flex-1 flex flex-col sm:flex-row items-center justify-center gap-6 sm:gap-8 my-auto py-4">
+                    {/* SVG Donut of Remaining Brands */}
+                    <div className="relative w-48 h-48 sm:w-52 sm:h-52 lg:w-56 lg:h-56 flex-shrink-0 flex items-center justify-center">
+                      <svg className="w-full h-full transform -rotate-90 drop-shadow-xs" viewBox="0 0 100 100">
                         <circle
-                          key={i}
                           cx="50"
                           cy="50"
                           r="35"
                           fill="transparent"
-                          stroke={b.color}
-                          strokeWidth={selectedBrand === b.name ? '18' : '15'}
-                          strokeDasharray={b.strokeDasharray}
-                          strokeDashoffset={b.strokeDashoffset}
-                          className="transition-all duration-300 hover:opacity-85 cursor-pointer"
-                          onClick={() => setSelectedBrand(selectedBrand === b.name ? 'all' : b.name)}
-                        >
-                          <title>{`${b.name}: ${b.count} ดีล (${b.percent}%)`}</title>
-                        </circle>
-                      ))}
-                    </svg>
+                          stroke="#f1f5f9"
+                          strokeWidth="15"
+                        />
+                        {otherBrandsData.map((b, i) => (
+                          <circle
+                            key={b.name || i}
+                            cx="50"
+                            cy="50"
+                            r="35"
+                            fill="transparent"
+                            stroke={b.color}
+                            strokeWidth={selectedBrand === b.name ? '18' : '15'}
+                            strokeDasharray={b.strokeDasharray}
+                            strokeDashoffset={b.strokeDashoffset}
+                            className="transition-all duration-300 hover:opacity-85 cursor-pointer"
+                            onClick={() => setSelectedBrand(selectedBrand === b.name ? 'all' : b.name)}
+                          >
+                            <title>{`${b.name}: ${b.count} ดีล (${b.marketPercent}% ของทั้งหมด)`}</title>
+                          </circle>
+                        ))}
+                      </svg>
 
-                    {/* Center Content */}
-                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                      <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">รวม</span>
-                      <span className="text-2xl sm:text-3xl font-black text-slate-900 leading-tight">
-                        {filteredList.length}
-                      </span>
-                      <span className="text-xs font-bold text-slate-400">รายการ</span>
+                      {/* Center Content */}
+                      <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4">
+                        <span className="text-[11px] font-bold text-slate-400">
+                          {selectedBrand !== 'all' ? selectedBrand : 'กลุ่มอื่นๆ'}
+                        </span>
+                        <span className="text-2xl sm:text-3xl font-black text-slate-900 leading-tight">
+                          {selectedBrand !== 'all' ? filteredList.length : otherBrandsTotalDeals}
+                        </span>
+                        <span className="text-[11px] font-bold text-slate-400">
+                          {selectedBrand !== 'all' ? 'ดีลที่เลือก' : `${otherBrandsData.length} แบรนด์`}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Remaining Brands Selectable List */}
+                    <div className="flex-1 w-full space-y-2 max-h-72 overflow-y-auto pr-1 scrollbar-thin">
+                      {otherBrandsData.length === 0 ? (
+                        <div className="text-center py-6 text-xs text-slate-400">
+                          ไม่มีแบรนด์อื่นๆ ที่เหลือในตัวกรองปัจจุบัน
+                        </div>
+                      ) : (
+                        otherBrandsData.map((b) => {
+                          const isSelected = selectedBrand === b.name;
+                          return (
+                            <button
+                              key={b.name}
+                              type="button"
+                              onClick={() => setSelectedBrand(isSelected ? 'all' : b.name)}
+                              className={`w-full flex items-center justify-between text-xs sm:text-sm py-2 px-3 rounded-xl transition-all cursor-pointer text-left ${
+                                isSelected
+                                  ? 'bg-blue-50/90 ring-2 ring-[#0f2b5c] shadow-xs'
+                                  : 'bg-slate-50/80 hover:bg-slate-100/90'
+                              }`}
+                              title={`คลิกเพื่อดูข้อมูลของแบรนด์ ${b.name}`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="text-[10px] font-black text-slate-500 bg-white border border-slate-200 rounded-md px-1.5 py-0.5 shrink-0">
+                                  #{b.rank}
+                                </span>
+                                <span
+                                  className="w-3 h-3 rounded-full flex-shrink-0 shadow-2xs ring-2 ring-white"
+                                  style={{ backgroundColor: b.color }}
+                                />
+                                <div className="min-w-0">
+                                  <div className="font-bold text-slate-800 flex items-center gap-1.5 flex-wrap">
+                                    <span className="truncate">{b.name}</span>
+                                    {isSelected && (
+                                      <span className="text-[10px] bg-[#0f2b5c] text-white px-1.5 py-0.2 rounded-full font-bold">
+                                        เลือกอยู่
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
+                                    {b.topStore && <span>ห้างหลัก: {b.topStore}</span>}
+                                    {b.avgDiscount > 0 && (
+                                      <span className="font-semibold text-rose-600 bg-rose-50 px-1 rounded">
+                                        ลดเฉลี่ย {b.avgDiscount}%
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5 text-right shrink-0 ml-2">
+                                <span className="font-black text-slate-900">{b.count} ดีล</span>
+                                <span className="text-[11px] font-bold text-slate-500 bg-white px-2 py-0.5 rounded-md border border-slate-200/80 shadow-2xs min-w-[46px] text-center">
+                                  {b.marketPercent}%
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })
+                      )}
                     </div>
                   </div>
+                ) : (
+                  <div className="flex-1 flex flex-col sm:flex-row items-center justify-center gap-6 sm:gap-8 my-auto py-4">
+                    {/* SVG Donut (Expanded & Centered) */}
+                    <div className="relative w-52 h-52 sm:w-60 sm:h-60 lg:w-64 lg:h-64 flex-shrink-0 flex items-center justify-center">
+                      <svg className="w-full h-full transform -rotate-90 drop-shadow-xs" viewBox="0 0 100 100">
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r="35"
+                          fill="transparent"
+                          stroke="#f1f5f9"
+                          strokeWidth="15"
+                        />
+                        {brandData.map((b, i) => (
+                          <circle
+                            key={i}
+                            cx="50"
+                            cy="50"
+                            r="35"
+                            fill="transparent"
+                            stroke={b.color}
+                            strokeWidth={selectedBrand === b.name ? '18' : '15'}
+                            strokeDasharray={b.strokeDasharray}
+                            strokeDashoffset={b.strokeDashoffset}
+                            className="transition-all duration-300 hover:opacity-85 cursor-pointer"
+                            onClick={() => {
+                              if (b.isOther) {
+                                setSelectedBrand('all');
+                                setIsViewingOtherBrands(true);
+                              } else {
+                                setIsViewingOtherBrands(false);
+                                setSelectedBrand(selectedBrand === b.name ? 'all' : b.name);
+                              }
+                            }}
+                          >
+                            <title>
+                              {b.isOther
+                                ? `อื่นๆ (${b.otherBrandsCount} แบรนด์): คลิกเพื่อดูแบรนด์ที่เหลือทั้งหมด`
+                                : `${b.name}: ${b.count} ดีล (${b.percent}%)`}
+                            </title>
+                          </circle>
+                        ))}
+                      </svg>
 
-                  {/* Legend with Interactive Brand Cards */}
-                  <div className="flex-1 w-full space-y-2">
-                    {brandData.map((b, idx) => {
-                      const isSelected = selectedBrand === b.name;
-                      return (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => setSelectedBrand(isSelected ? 'all' : b.name)}
-                          className={`w-full flex items-center justify-between text-xs sm:text-sm py-2 px-3 rounded-xl transition-all cursor-pointer text-left ${
-                            isSelected
-                              ? 'bg-blue-50/90 ring-2 ring-[#0f2b5c] shadow-xs'
-                              : 'bg-slate-50/80 hover:bg-slate-100/90'
-                          }`}
-                          title={`คลิกเพื่อกรองเฉพาะแบรนด์ ${b.name}`}
-                        >
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs">{b.medal}</span>
-                            <span
-                              className="w-3 h-3 rounded-full flex-shrink-0 shadow-2xs ring-2 ring-white"
-                              style={{ backgroundColor: b.color }}
-                            />
-                            <div>
-                              <div className="font-bold text-slate-800 flex items-center gap-1.5">
-                                <span>{b.name}</span>
-                                {isSelected && (
-                                  <span className="text-[10px] bg-[#0f2b5c] text-white px-1.5 py-0.2 rounded-full font-bold">
-                                    เลือกอยู่
-                                  </span>
-                                )}
-                              </div>
-                              <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
-                                {b.topStore && <span>ห้างหลัก: {b.topStore}</span>}
-                                {b.avgDiscount > 0 && (
-                                  <span className="font-semibold text-rose-600 bg-rose-50 px-1 rounded">
-                                    ลดเฉลี่ย {b.avgDiscount}%
-                                  </span>
-                                )}
+                      {/* Center Content */}
+                      <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                        <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">รวม</span>
+                        <span className="text-2xl sm:text-3xl font-black text-slate-900 leading-tight">
+                          {filteredList.length}
+                        </span>
+                        <span className="text-xs font-bold text-slate-400">รายการ</span>
+                      </div>
+                    </div>
+
+                    {/* Legend with Interactive Brand Cards */}
+                    <div className="flex-1 w-full space-y-2">
+                      {brandData.map((b, idx) => {
+                        const isSelected = !b.isOther && selectedBrand === b.name;
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => {
+                              if (b.isOther) {
+                                setSelectedBrand('all');
+                                setIsViewingOtherBrands(true);
+                              } else {
+                                setIsViewingOtherBrands(false);
+                                setSelectedBrand(isSelected ? 'all' : b.name);
+                              }
+                            }}
+                            className={`w-full flex items-center justify-between text-xs sm:text-sm py-2 px-3 rounded-xl transition-all cursor-pointer text-left ${
+                              isSelected
+                                ? 'bg-blue-50/90 ring-2 ring-[#0f2b5c] shadow-xs'
+                                : b.isOther
+                                ? 'bg-amber-50/60 hover:bg-amber-100/70 border border-dashed border-amber-300/80'
+                                : 'bg-slate-50/80 hover:bg-slate-100/90'
+                            }`}
+                            title={
+                              b.isOther
+                                ? `คลิกเพื่อดูแบรนด์ที่เหลือทั้งหมด (${b.otherBrandsCount} แบรนด์)`
+                                : `คลิกเพื่อกรองเฉพาะแบรนด์ ${b.name}`
+                            }
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs">{b.medal}</span>
+                              <span
+                                className="w-3 h-3 rounded-full flex-shrink-0 shadow-2xs ring-2 ring-white"
+                                style={{ backgroundColor: b.color }}
+                              />
+                              <div>
+                                <div className="font-bold text-slate-800 flex items-center gap-1.5 flex-wrap">
+                                  <span>{b.name}</span>
+                                  {b.isOther && (
+                                    <span className="text-[10px] bg-amber-200/80 text-amber-950 px-1.5 py-0.2 rounded-full font-bold">
+                                      ดู {b.otherBrandsCount} แบรนด์ ▸
+                                    </span>
+                                  )}
+                                  {isSelected && (
+                                    <span className="text-[10px] bg-[#0f2b5c] text-white px-1.5 py-0.2 rounded-full font-bold">
+                                      เลือกอยู่
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
+                                  {b.topStore && <span>ห้างหลัก: {b.topStore}</span>}
+                                  {b.avgDiscount > 0 && (
+                                    <span className="font-semibold text-rose-600 bg-rose-50 px-1 rounded">
+                                      ลดเฉลี่ย {b.avgDiscount}%
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                             </div>
-                          </div>
-                          <div className="flex items-center gap-1.5 text-right shrink-0">
-                            <span className="font-black text-slate-900">{b.count} ดีล</span>
-                            <span className="text-[11px] font-bold text-slate-500 bg-white px-2 py-0.5 rounded-md border border-slate-200/80 shadow-2xs min-w-[46px] text-center">
-                              {b.percent}%
-                            </span>
-                          </div>
-                        </button>
-                      );
-                    })}
+                            <div className="flex items-center gap-1.5 text-right shrink-0">
+                              <span className="font-black text-slate-900">{b.count} ดีล</span>
+                              <span className="text-[11px] font-bold text-slate-500 bg-white px-2 py-0.5 rounded-md border border-slate-200/80 shadow-2xs min-w-[46px] text-center">
+                                {b.percent}%
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Bottom Footer Insight */}
                 <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2 mt-auto">
                   <span className="flex items-center gap-1">
                     <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                    <span>คลิกที่แบรนด์เพื่อกรองรายการทั้งแดชบอร์ด</span>
+                    <span>
+                      {isViewingOtherBrands
+                        ? 'คลิกเลือกแบรนด์ที่เหลือเพื่อดูข้อมูลส่วนลดแบบซอง/แพ็ก/ถ้วย/ชาม'
+                        : 'คลิกที่แบรนด์เพื่อกรอง หรือกด "อื่นๆ" เพื่อดูแบรนด์ที่เหลือทั้งหมด'}
+                    </span>
                   </span>
                   <div className="flex items-center gap-2 font-semibold">
-                    {brandData[0] && (
-                      <span className="text-amber-700">
-                        อันดับ 1: {brandData[0].name} ({brandData[0].percent}%)
+                    {isViewingOtherBrands ? (
+                      <span className="text-sky-700">
+                        พบทั้งหมด {otherBrandsData.length} แบรนด์ ({otherBrandsTotalDeals} ดีล)
                       </span>
-                    )}
-                    {brandData[1] && (
-                      <span className="text-slate-500">
-                        อันดับ 2: {brandData[1].name} ({brandData[1].percent}%)
-                      </span>
+                    ) : (
+                      <>
+                        {brandData[0] && (
+                          <span className="text-amber-700">
+                            อันดับ 1: {brandData[0].name} ({brandData[0].percent}%)
+                          </span>
+                        )}
+                        {brandData[1] && (
+                          <span className="text-slate-500">
+                            อันดับ 2: {brandData[1].name} ({brandData[1].percent}%)
+                          </span>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
               </div>
 
-              {/* Chart 2: Price War Benchmark (ทั้งหมด) OR Packaging Format Discount Comparison (เมื่อเลือกดูรายแบรนด์ เช่น มาม่า) */}
+              {/* Chart 2: Price War Benchmark (ทั้งหมด) OR Select Other Brand Prompt (กดอื่นๆ) OR Packaging Format Discount Comparison (เมื่อเลือกดูรายแบรนด์) */}
               {selectedBrand !== 'all' ? (
                 <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-xs flex flex-col h-full justify-between">
                   <div className="flex items-start justify-between gap-2 mb-4">
@@ -2745,14 +3012,29 @@ export default function DashboardPage() {
                         เปรียบเทียบว่าแบบซอง แบบแพ็ก แบบถ้วย หรือแบบชาม แบบไหนลดราคาเยอะกว่ากัน (เรียงจากลดเฉลี่ยมาก → น้อย)
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedBrand('all')}
-                      className="text-[11px] font-bold text-sky-700 hover:text-sky-900 bg-sky-50 hover:bg-sky-100 px-2.5 py-1 rounded-full border border-sky-200 transition-colors cursor-pointer shrink-0"
-                      title="กลับไปดูเปรียบเทียบทุกแบรนด์"
-                    >
-                      ดูทุกแบรนด์
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {isViewingOtherBrands && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedBrand('all')}
+                          className="text-[11px] font-bold text-amber-800 hover:text-amber-950 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 rounded-full border border-amber-200 transition-colors cursor-pointer"
+                          title="กลับไปเลือกแบรนด์อื่นในกลุ่มอื่นๆ"
+                        >
+                          ← เลือกแบรนด์อื่น
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedBrand('all');
+                          setIsViewingOtherBrands(false);
+                        }}
+                        className="text-[11px] font-bold text-sky-700 hover:text-sky-900 bg-sky-50 hover:bg-sky-100 px-2.5 py-1 rounded-full border border-sky-200 transition-colors cursor-pointer"
+                        title="กลับไปดูเปรียบเทียบทุกแบรนด์"
+                      >
+                        ดูทุกแบรนด์
+                      </button>
+                    </div>
                   </div>
 
                   {/* Packaging Format Discount Bars */}
@@ -2917,6 +3199,85 @@ export default function DashboardPage() {
                       }
                       return <span>ไม่มีข้อมูลส่วนลดของแบรนด์นี้</span>;
                     })()}
+                  </div>
+                </div>
+              ) : isViewingOtherBrands ? (
+                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-amber-200/90 shadow-xs flex flex-col h-full justify-between">
+                  <div className="flex items-start justify-between gap-2 mb-4">
+                    <div>
+                      <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                        <Tag className="w-4 h-4 text-amber-600 shrink-0" />
+                        <span>เลือกแบรนด์จากกลุ่มอื่นๆ ({otherBrandsData.length} แบรนด์)</span>
+                      </h3>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        กดเลือกแบรนด์ที่ต้องการด้านล่าง เพื่อแสดงข้อมูลและเปรียบเทียบส่วนลดแบบซอง / แพ็ก / ถ้วย / ชาม
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsViewingOtherBrands(false);
+                        setSelectedBrand('all');
+                      }}
+                      className="text-[11px] font-bold text-sky-700 hover:text-sky-900 bg-sky-50 hover:bg-sky-100 px-2.5 py-1 rounded-full border border-sky-200 transition-colors cursor-pointer shrink-0"
+                    >
+                      ดูทุกแบรนด์
+                    </button>
+                  </div>
+
+                  {/* Clickable Grid of Remaining Brands */}
+                  <div className="flex-1 overflow-y-auto max-h-72 pr-1 scrollbar-thin">
+                    {otherBrandsData.length === 0 ? (
+                      <div className="h-full flex items-center justify-center text-xs text-slate-400 py-8">
+                        ไม่พบแบรนด์อื่นๆ เพิ่มเติมในตัวกรองปัจจุบัน
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {otherBrandsData.map((b) => (
+                          <button
+                            key={b.name}
+                            type="button"
+                            onClick={() => setSelectedBrand(b.name)}
+                            className="p-3 rounded-2xl bg-slate-50/90 hover:bg-blue-50/80 border border-slate-200/80 hover:border-[#0f2b5c] transition-all text-left flex items-center justify-between gap-2 cursor-pointer group"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className="w-3 h-3 rounded-full shrink-0"
+                                style={{ backgroundColor: b.color }}
+                              />
+                              <div className="min-w-0">
+                                <div className="text-xs sm:text-sm font-black text-slate-900 group-hover:text-[#0f2b5c] truncate">
+                                  {b.name}
+                                </div>
+                                <div className="text-[10px] text-slate-400 flex items-center gap-1.5 flex-wrap">
+                                  {b.topStore && <span>{b.topStore}</span>}
+                                  {b.avgDiscount > 0 && (
+                                    <span className="text-rose-600 font-bold">
+                                      ลดเฉลี่ย -{b.avgDiscount}%
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <span className="text-xs font-black text-slate-900 block">
+                                {b.count} ดีล
+                              </span>
+                              <span className="text-[10px] font-bold text-sky-700 group-hover:underline">
+                                ดูข้อมูล ↗
+                              </span>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between mt-3">
+                    <span>ขั้นตอน: กดอื่นๆ → เลือกแบรนด์ → แสดงข้อมูลส่วนลดทันที</span>
+                    <span className="font-semibold text-amber-700">
+                      {otherBrandsData.length} แบรนด์พร้อมดูข้อมูล
+                    </span>
                   </div>
                 </div>
               ) : (
