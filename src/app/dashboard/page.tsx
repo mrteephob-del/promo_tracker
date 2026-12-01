@@ -1,9 +1,13 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import Link from 'next/link';
 import Header from '@/components/Header';
 import StoreLogo from '@/components/StoreLogo';
 import CrossStoreMatchModal from '@/components/CrossStoreMatchModal';
+import PriceHistoryCard from '@/components/PriceHistoryCard';
+import CategoryManagerModal from '@/components/CategoryManagerModal';
+import { getAllCategories, CustomCategoryConfig } from '@/lib/categories';
 import {
   TrendingUp,
   DollarSign,
@@ -193,10 +197,13 @@ interface DashboardFilterControlsProps {
   setSelectedStore: (val: string) => void;
   storeCounts: Record<string, number>;
   rawListLength: number;
-  selectedCategory: 'all' | 'coffee' | 'noodle';
-  setSelectedCategory: (val: 'all' | 'coffee' | 'noodle') => void;
-  coffeeCount: number;
-  noodleCount: number;
+  selectedCategory: string;
+  setSelectedCategory: (val: string) => void;
+  categories: CustomCategoryConfig[];
+  categoryCounts: Record<string, number>;
+  onOpenCategoryManager: () => void;
+  coffeeCount?: number;
+  noodleCount?: number;
   selectedSubCategory: SubCategoryFilter;
   setSelectedSubCategory: (val: SubCategoryFilter) => void;
   subCategoryCounts: Record<string, number>;
@@ -217,6 +224,9 @@ function DashboardFilterControls({
   rawListLength,
   selectedCategory,
   setSelectedCategory,
+  categories,
+  categoryCounts,
+  onOpenCategoryManager,
   coffeeCount,
   noodleCount,
   selectedSubCategory,
@@ -549,11 +559,11 @@ function DashboardFilterControls({
           )}
         </div>
 
-        <div className="grid grid-cols-3 p-1 bg-slate-100 rounded-2xl border border-slate-200/80 gap-1">
+        <div className="flex flex-wrap p-1 bg-slate-100 rounded-2xl border border-slate-200/80 gap-1">
           <button
             type="button"
             onClick={() => { setSelectedCategory('all'); setSelectedSubCategory('all'); }}
-            className={`py-2 px-1 rounded-xl text-xs font-bold transition-all text-center flex flex-col items-center justify-center cursor-pointer ${
+            className={`flex-1 min-w-[65px] py-2 px-1 rounded-xl text-xs font-bold transition-all text-center flex flex-col items-center justify-center cursor-pointer ${
               selectedCategory === 'all'
                 ? 'bg-[#0f2b5c] text-white shadow-xs'
                 : 'text-slate-600 hover:text-blue-900 hover:bg-white/60'
@@ -561,46 +571,46 @@ function DashboardFilterControls({
           >
             <span>ทั้งหมด</span>
             <span className={`text-[10px] font-mono mt-0.5 ${selectedCategory === 'all' ? 'text-sky-200' : 'text-slate-400'}`}>
-              {coffeeCount + noodleCount}
+              {rawListLength}
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => { setSelectedCategory('coffee'); setSelectedSubCategory('all'); }}
-            className={`py-2 px-1 rounded-xl text-xs font-bold transition-all text-center flex flex-col items-center justify-center cursor-pointer ${
-              selectedCategory === 'coffee'
-                ? 'bg-[#0f2b5c] text-white shadow-xs'
-                : 'text-slate-600 hover:text-blue-900 hover:bg-white/60'
-            }`}
-          >
-            <span className="flex items-center gap-1">
-              <span>☕</span>
-              <span>กาแฟ</span>
-            </span>
-            <span className={`text-[10px] font-mono mt-0.5 ${selectedCategory === 'coffee' ? 'text-sky-200' : 'text-slate-400'}`}>
-              {coffeeCount}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => { setSelectedCategory('noodle'); setSelectedSubCategory('all'); }}
-            className={`py-2 px-1 rounded-xl text-xs font-bold transition-all text-center flex flex-col items-center justify-center cursor-pointer ${
-              selectedCategory === 'noodle'
-                ? 'bg-[#0f2b5c] text-white shadow-xs'
-                : 'text-slate-600 hover:text-blue-900 hover:bg-white/60'
-            }`}
-          >
-            <span className="flex items-center gap-1">
-              <span>🍜</span>
-              <span>บะหมี่</span>
-            </span>
-            <span className={`text-[10px] font-mono mt-0.5 ${selectedCategory === 'noodle' ? 'text-sky-200' : 'text-slate-400'}`}>
-              {noodleCount}
-            </span>
-          </button>
+          {categories.map((cat) => {
+            const count = categoryCounts[cat.id] ?? (cat.id === 'coffee' ? coffeeCount ?? 0 : cat.id === 'noodle' ? noodleCount ?? 0 : 0);
+            const isSelected = selectedCategory === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => { setSelectedCategory(cat.id); setSelectedSubCategory('all'); }}
+                className={`flex-1 min-w-[70px] py-2 px-1 rounded-xl text-xs font-bold transition-all text-center flex flex-col items-center justify-center cursor-pointer ${
+                  isSelected
+                    ? 'bg-[#0f2b5c] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-blue-900 hover:bg-white/60'
+                }`}
+                title={cat.description || cat.name}
+              >
+                <span className="flex items-center gap-1 justify-center">
+                  <span>{cat.icon}</span>
+                  <span className="truncate max-w-[60px]">{cat.name}</span>
+                </span>
+                <span className={`text-[10px] font-mono mt-0.5 ${isSelected ? 'text-sky-200' : 'text-slate-400'}`}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
+
+        {/* ปุ่มเปิด Modal จัดการหมวดหมู่สินค้า */}
+        <button
+          type="button"
+          onClick={onOpenCategoryManager}
+          className="w-full mt-1.5 py-1.5 px-2 rounded-xl border border-dashed border-slate-300 hover:border-amber-500 hover:bg-amber-50/50 text-[11px] font-bold text-slate-600 hover:text-amber-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+        >
+          <Plus className="w-3.5 h-3.5 text-amber-600" />
+          <span>เพิ่ม / จัดการหมวดหมู่สินค้า</span>
+        </button>
 
         {/* 5. ประเภทย่อย (ชิปแนวนอน แสดงเฉพาะเมื่อเลือกบะหมี่หรือทั้งหมด และหม่นตัวเลือกที่มี 0 ชิ้น) */}
         {(selectedCategory === 'noodle' || selectedCategory === 'all') && (
@@ -754,13 +764,23 @@ function DashboardFilterControls({
 export default function DashboardPage() {
   const [viewMode, setViewMode] = useState<'overview' | 'monthly' | 'frequency'>('overview');
   const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<'all' | 'coffee' | 'noodle'>('all');
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [categories, setCategories] = useState<CustomCategoryConfig[]>(() => getAllCategories());
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [selectedSubCategory, setSelectedSubCategory] = useState<SubCategoryFilter>('all');
   // โหลดข้อมูลเริ่มต้นจากแคช (ทำให้เปิด Dashboard บน GitHub Pages หรือเว็บโหลดเร็วทันที)
   const [coffeeRows, setCoffeeRows] = useState<SheetRow[]>(() => getCachedHistoryRows('PRT', 2000) as unknown as SheetRow[]);
   const [noodleRows, setNoodleRows] = useState<SheetRow[]>(() => getCachedHistoryRows('NOODLE', 2000) as unknown as SheetRow[]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleCategoriesUpdate = () => {
+      setCategories(getAllCategories());
+    };
+    window.addEventListener('categories-updated', handleCategoriesUpdate);
+    return () => window.removeEventListener('categories-updated', handleCategoriesUpdate);
+  }, []);
 
   // ตัวกรอง
   const [selectedStore, setSelectedStore] = useState<string>('all');
@@ -984,6 +1004,19 @@ export default function DashboardPage() {
     return counts;
   }, [noodleRows]);
 
+  // สถิติจำนวนแยกตามหมวดหมู่สินค้า (Dynamic Categories)
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      coffee: coffeeRows.length,
+      noodle: noodleRows.length,
+    };
+    rawList.forEach((r) => {
+      const c = r.category || 'other';
+      counts[c] = (counts[c] || 0) + 1;
+    });
+    return counts;
+  }, [coffeeRows.length, noodleRows.length, rawList]);
+
   // ตัวเลือก Dropdown
   const availableStores = useMemo(() => {
     const s = new Set<string>();
@@ -1150,12 +1183,15 @@ export default function DashboardPage() {
     };
   }, [filteredList]);
 
-  // สัดส่วนแบรนด์ (Top Brands) พร้อมคำนวณ SVG Donut Arc
+  // สัดส่วนแบรนด์ (Top Brands) พร้อมคำนวณ SVG Donut Arc และ Share of Voice (SOV)
   const brandData = useMemo(() => {
     const counts: Record<string, number> = {};
+    const brandItems: Record<string, any[]> = {};
     filteredList.forEach((r) => {
       const b = r.brand || 'อื่นๆ';
       counts[b] = (counts[b] || 0) + 1;
+      if (!brandItems[b]) brandItems[b] = [];
+      brandItems[b].push(r);
     });
 
     const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
@@ -1168,12 +1204,29 @@ export default function DashboardPage() {
     const total = filteredList.length || 1;
     // Thai Government corporate palette: Royal Navy, Sky Blue, Deep Blue, Azure, Teal, Slate
     const colors = ['#0f2b5c', '#0284c7', '#1e40af', '#0ea5e9', '#0d9488', '#64748b'];
+    const medals = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣', '🏷️'];
 
     let accumulatedPercent = 0;
     return merged.map(([name, count], idx) => {
       const percent = Number(((count / total) * 100).toFixed(1));
       const strokeDashoffset = -accumulatedPercent * 2.1991; // 2 * PI * r (r=35 -> ~219.91)
       accumulatedPercent += percent;
+
+      // คำนวณห้างเด่น & ส่วนลดเฉลี่ยของแบรนด์นี้
+      const items = brandItems[name] || [];
+      const storeCounts: Record<string, number> = {};
+      let totalDisc = 0;
+      let discCount = 0;
+      items.forEach((it) => {
+        if (it.store) storeCounts[it.store] = (storeCounts[it.store] || 0) + 1;
+        if (it.discPercent && it.discPercent > 0) {
+          totalDisc += it.discPercent;
+          discCount++;
+        }
+      });
+      const topStoreEntry = Object.entries(storeCounts).sort((a, b) => b[1] - a[1])[0];
+      const topStore = topStoreEntry ? topStoreEntry[0] : '';
+      const avgDiscount = discCount > 0 ? Math.round(totalDisc / discCount) : 0;
 
       return {
         name,
@@ -1182,6 +1235,9 @@ export default function DashboardPage() {
         color: colors[idx % colors.length],
         strokeDasharray: `${percent * 2.1991} 219.91`,
         strokeDashoffset,
+        medal: medals[idx] || '🏷️',
+        topStore,
+        avgDiscount,
       };
     });
   }, [filteredList]);
@@ -1639,6 +1695,9 @@ export default function DashboardPage() {
             rawListLength={rawList.length}
             selectedCategory={selectedCategory}
             setSelectedCategory={setSelectedCategory}
+            categories={categories}
+            categoryCounts={categoryCounts}
+            onOpenCategoryManager={() => setIsCategoryModalOpen(true)}
             coffeeCount={coffeeRows.length}
             noodleCount={noodleRows.length}
             selectedSubCategory={selectedSubCategory}
@@ -1886,6 +1945,173 @@ export default function DashboardPage() {
 
           </div>
         </div>
+
+        {/* INSTANT SEARCH RESULTS PANEL (แสดงรายการสินค้าที่ค้นหาพร้อมรายละเอียดทันทีด้านบน) */}
+        {searchQuery.trim().length > 0 && (
+          <div className="bg-white rounded-3xl p-4 sm:p-6 border-2 border-amber-300 shadow-lg space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <Search className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2 flex-wrap">
+                    <span>ผลการค้นหาสินค้า: &quot;{searchQuery.trim()}&quot;</span>
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-[#0f2b5c] text-white">
+                      พบ {filteredList.length.toLocaleString()} รายการ
+                    </span>
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    แสดงรายละเอียดสินค้า ราคาโปรโมชั่น ราคาต่อหน่วย ส่วนลด และระยะเวลาโปรโมชั่นครบทุกรายการ
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <Link
+                  href={`/search?q=${encodeURIComponent(searchQuery.trim())}`}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0f2b5c] hover:bg-blue-950 text-white text-xs font-bold transition-colors shadow-2xs"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 text-amber-300" />
+                  <span>เปิดหน้าค้นหาเต็มจอ</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>ล้างคำค้น</span>
+                </button>
+              </div>
+            </div>
+
+            {filteredList.length === 0 ? (
+              <div className="py-8 text-center text-sm text-slate-500">
+                ไม่พบสินค้าที่ตรงกับ &quot;{searchQuery.trim()}&quot; ลองเปลี่ยนคำค้นหาหรือล้างตัวกรองห้าง/หมวดหมู่
+              </div>
+            ) : (
+              <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
+                {filteredList.map((item, idx) => (
+                  <div
+                    key={item.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50/90 hover:bg-sky-50/60 border border-slate-200/80 hover:border-sky-300 transition-all"
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <span className="w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-500 text-[11px] font-black flex items-center justify-center shrink-0">
+                        {idx + 1}
+                      </span>
+
+                      {item.imageUrl ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewImage({
+                              url: item.imageUrl || '',
+                              title: `${item.brand} - ${item.itemName}`,
+                              store: item.store,
+                            })
+                          }
+                          className="w-14 h-14 rounded-xl bg-white border border-slate-200 overflow-hidden shrink-0 cursor-pointer hover:ring-2 hover:ring-amber-400 transition-all"
+                          title="คลิกดูรูปใหญ่"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={getGoogleDriveThumbUrl(item.imageUrl, 'w400')}
+                            alt={item.itemName}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                          />
+                        </button>
+                      ) : (
+                        <div className="w-14 h-14 rounded-xl bg-white border border-slate-200 flex items-center justify-center shrink-0 text-slate-300">
+                          <ImageIcon className="w-5 h-5" />
+                        </div>
+                      )}
+
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black text-white ${
+                              item.store === 'CJ More'
+                                ? 'bg-orange-500'
+                                : item.store === 'Mini BigC'
+                                ? 'bg-emerald-600'
+                                : item.store?.toLowerCase().includes('top')
+                                ? 'bg-rose-600'
+                                : 'bg-sky-600'
+                            }`}
+                          >
+                            <StoreLogo store={item.store} className="w-3 h-3" />
+                            <span>{item.store}</span>
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-blue-100 text-[#0f2b5c]">
+                            {item.brand}
+                          </span>
+                          <span className="text-[10px] text-slate-500 font-semibold">
+                            {item.subCategory} · แพ็ค {item.packSize || 1}
+                          </span>
+                        </div>
+
+                        <div className="text-xs sm:text-sm font-black text-slate-900 leading-snug">
+                          {item.itemName}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                          {item.machanic && (
+                            <span className="px-1.5 py-0.2 rounded bg-amber-50 text-amber-900 border border-amber-200/70 font-bold">
+                              🏷️ {item.machanic}
+                            </span>
+                          )}
+                          <span>📅 {item.period || '-'}</span>
+                          <span>🗓️ {item.date || '-'}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 sm:pl-3 sm:border-l border-slate-200/70">
+                      <div className="flex items-baseline gap-1.5 flex-wrap sm:justify-end">
+                        <span className="text-lg font-black text-slate-900">฿{item.proPrice}</span>
+                        {item.retailPrice && parseFloat(item.retailPrice) > parseFloat(item.proPrice || '0') && (
+                          <span className="text-[11px] text-slate-400 line-through">
+                            ฿{item.retailPrice}
+                          </span>
+                        )}
+                        {item.discPercent > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white">
+                            -{item.discPercent}%
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-black text-amber-800">
+                          ฿{item.unitPrice ? item.unitPrice.toFixed(2) : item.proPrice}/หน่วย
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedProductModal(item)}
+                          className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer"
+                        >
+                          รายละเอียด
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCrossStoreMatchItem(item)}
+                          className="px-2.5 py-1 rounded-lg bg-[#0f2b5c] hover:bg-blue-950 text-[11px] font-bold text-white cursor-pointer"
+                        >
+                          เทียบห้าง
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* VIEW 1: OVERVIEW & CHARTS */}
         {viewMode === 'overview' && (
@@ -2405,11 +2631,14 @@ export default function DashboardPage() {
                           r="35"
                           fill="transparent"
                           stroke={b.color}
-                          strokeWidth="15"
+                          strokeWidth={selectedBrand === b.name ? '18' : '15'}
                           strokeDasharray={b.strokeDasharray}
                           strokeDashoffset={b.strokeDashoffset}
-                          className="transition-all duration-700 hover:opacity-85"
-                        />
+                          className="transition-all duration-300 hover:opacity-85 cursor-pointer"
+                          onClick={() => setSelectedBrand(selectedBrand === b.name ? 'all' : b.name)}
+                        >
+                          <title>{`${b.name}: ${b.count} ดีล (${b.percent}%)`}</title>
+                        </circle>
                       ))}
                     </svg>
 
@@ -2423,37 +2652,77 @@ export default function DashboardPage() {
                     </div>
                   </div>
 
-                  {/* Legend with Color Dots */}
-                  <div className="flex-1 w-full space-y-2.5">
-                    {brandData.map((b, idx) => (
-                      <div
-                        key={idx}
-                        className="flex items-center justify-between text-xs sm:text-sm py-2 px-3 rounded-xl bg-slate-50/80 hover:bg-slate-100/90 transition-colors"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <span
-                            className="w-3.5 h-3.5 rounded-full flex-shrink-0 shadow-2xs ring-2 ring-white"
-                            style={{ backgroundColor: b.color }}
-                          />
-                          <span className="font-bold text-slate-800">{b.name}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-black text-slate-900">{b.count} ดีล</span>
-                          <span className="text-[11px] font-bold text-slate-500 bg-white px-2 py-0.5 rounded-md border border-slate-200/80 shadow-2xs min-w-[46px] text-center">
-                            {b.percent}%
-                          </span>
-                        </div>
-                      </div>
-                    ))}
+                  {/* Legend with Interactive Brand Cards */}
+                  <div className="flex-1 w-full space-y-2">
+                    {brandData.map((b, idx) => {
+                      const isSelected = selectedBrand === b.name;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setSelectedBrand(isSelected ? 'all' : b.name)}
+                          className={`w-full flex items-center justify-between text-xs sm:text-sm py-2 px-3 rounded-xl transition-all cursor-pointer text-left ${
+                            isSelected
+                              ? 'bg-blue-50/90 ring-2 ring-[#0f2b5c] shadow-xs'
+                              : 'bg-slate-50/80 hover:bg-slate-100/90'
+                          }`}
+                          title={`คลิกเพื่อกรองเฉพาะแบรนด์ ${b.name}`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs">{b.medal}</span>
+                            <span
+                              className="w-3 h-3 rounded-full flex-shrink-0 shadow-2xs ring-2 ring-white"
+                              style={{ backgroundColor: b.color }}
+                            />
+                            <div>
+                              <div className="font-bold text-slate-800 flex items-center gap-1.5">
+                                <span>{b.name}</span>
+                                {isSelected && (
+                                  <span className="text-[10px] bg-[#0f2b5c] text-white px-1.5 py-0.2 rounded-full font-bold">
+                                    เลือกอยู่
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
+                                {b.topStore && <span>ห้างหลัก: {b.topStore}</span>}
+                                {b.avgDiscount > 0 && (
+                                  <span className="font-semibold text-rose-600 bg-rose-50 px-1 rounded">
+                                    ลดเฉลี่ย {b.avgDiscount}%
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 text-right shrink-0">
+                            <span className="font-black text-slate-900">{b.count} ดีล</span>
+                            <span className="text-[11px] font-bold text-slate-500 bg-white px-2 py-0.5 rounded-md border border-slate-200/80 shadow-2xs min-w-[46px] text-center">
+                              {b.percent}%
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
                 {/* Bottom Footer Insight */}
-                <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between mt-auto">
-                  <span>* คำนวณจากสัดส่วนโปรโมชั่นของแต่ละแบรนด์</span>
-                  <span className="font-semibold text-amber-700">
-                    {brandData[0] ? `อันดับ 1: ${brandData[0].name} (${brandData[0].percent}%)` : ''}
+                <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2 mt-auto">
+                  <span className="flex items-center gap-1">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                    <span>คลิกที่แบรนด์เพื่อกรองรายการทั้งแดชบอร์ด</span>
                   </span>
+                  <div className="flex items-center gap-2 font-semibold">
+                    {brandData[0] && (
+                      <span className="text-amber-700">
+                        อันดับ 1: {brandData[0].name} ({brandData[0].percent}%)
+                      </span>
+                    )}
+                    {brandData[1] && (
+                      <span className="text-slate-500">
+                        อันดับ 2: {brandData[1].name} ({brandData[1].percent}%)
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -4420,7 +4689,7 @@ export default function DashboardPage() {
           onClick={() => setSelectedProductModal(null)}
         >
           <div
-            className="bg-white rounded-3xl overflow-hidden max-w-lg w-full shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150 my-auto"
+            className="bg-white rounded-3xl overflow-hidden max-w-2xl w-full shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150 my-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -4590,6 +4859,11 @@ export default function DashboardPage() {
                     {selectedProductModal.store}
                   </span>
                 </div>
+              </div>
+
+              {/* ระบบที่ 1: Price History & Trend Tracker (ประวัติราคาและกราฟแนวโน้มย้อนหลัง) */}
+              <div className="pt-1">
+                <PriceHistoryCard item={selectedProductModal} allItems={rawList} />
               </div>
 
               {/* Action Buttons */}
@@ -4785,6 +5059,9 @@ export default function DashboardPage() {
                   rawListLength={rawList.length}
                   selectedCategory={selectedCategory}
                   setSelectedCategory={setSelectedCategory}
+                  categories={categories}
+                  categoryCounts={categoryCounts}
+                  onOpenCategoryManager={() => setIsCategoryModalOpen(true)}
                   coffeeCount={coffeeRows.length}
                   noodleCount={noodleRows.length}
                   selectedSubCategory={selectedSubCategory}
@@ -4873,6 +5150,13 @@ export default function DashboardPage() {
           onPreviewImage={(img) => setPreviewImage(img)}
         />
       )}
+
+      {/* Category Manager Modal (ระบบเพิ่มและจัดการหมวดหมู่สินค้า Dynamic) */}
+      <CategoryManagerModal
+        isOpen={isCategoryModalOpen}
+        onClose={() => setIsCategoryModalOpen(false)}
+        onCategoriesChanged={() => setCategories(getAllCategories())}
+      />
     </div>
   );
 }

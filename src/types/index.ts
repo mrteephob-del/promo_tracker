@@ -1,17 +1,17 @@
 import { z } from 'zod';
 
-export type PromoCategory = 'coffee' | 'noodle' | 'all';
+export type PromoCategory = 'coffee' | 'noodle' | 'all' | (string & {});
 export type AiModelMode = 'flash' | 'pro';
 
 export interface CategoryConfig {
-  id: PromoCategory;
+  id: string;
   name: string;
   sheetName: string;
   icon: string;
   description: string;
 }
 
-export const CATEGORIES: Record<PromoCategory, CategoryConfig> = {
+export const CATEGORIES: Record<string, CategoryConfig> = {
   coffee: {
     id: 'coffee',
     name: 'กาแฟซอง',

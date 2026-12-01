@@ -41,12 +41,12 @@ export default function HistoryPage() {
   const [weekFilter, setWeekFilter] = useState<string>('all');
   const [subCategoryFilter, setSubCategoryFilter] = useState<string>('all');
 
-  const sheetName = CATEGORIES[category].sheetName;
+  const sheetName = CATEGORIES[category]?.sheetName || category.toUpperCase();
 
   const fetchHistory = async (targetCategory = category) => {
     setLoading(true);
     setError(null);
-    const targetSheet = CATEGORIES[targetCategory].sheetName;
+    const targetSheet = CATEGORIES[targetCategory]?.sheetName || targetCategory.toUpperCase();
     try {
       // 1. ลองดึงข้อมูลสดตรงจาก Google Apps Script Web App
       const resGas = await fetchRecentSheetRows(200, targetSheet);

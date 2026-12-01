@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { History, PlusCircle, LayoutDashboard, KeyRound, Landmark, ShieldCheck } from 'lucide-react';
+import { History, PlusCircle, LayoutDashboard, KeyRound, Landmark, ShieldCheck, Search } from 'lucide-react';
 import ApiKeyModal from '@/components/ApiKeyModal';
 
 export default function Header() {
@@ -31,6 +31,7 @@ export default function Header() {
 
   const navLinks: { href: string; label: string; shortLabel: string; icon: any; highlight?: boolean }[] = [
     { href: '/', label: 'บันทึกโปรโมชั่น', shortLabel: 'บันทึก', icon: PlusCircle },
+    { href: '/search', label: 'ค้นหาสินค้า', shortLabel: 'ค้นหา', icon: Search, highlight: true },
     { href: '/history', label: 'คลังประวัติข้อมูล', shortLabel: 'ประวัติ', icon: History },
     { href: '/dashboard', label: 'ศูนย์วิเคราะห์ข้อมูล', shortLabel: 'แดชบอร์ด', icon: LayoutDashboard },
   ];
@@ -91,25 +92,25 @@ export default function Header() {
           <div className="hidden md:flex items-center gap-1.5 sm:gap-2">
             {navLinks.map((item) => {
               const Icon = item.icon;
-              const isActive = pathname === item.href;
+              const isActive = pathname === item.href || (item.href !== '/' && pathname?.startsWith(item.href));
               const isHighlight = item.highlight;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                    isHighlight
-                      ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white shadow-md shadow-orange-950/40 border border-amber-300/50 font-black'
-                      : isActive
+                    isActive
                       ? 'bg-sky-600 text-white shadow-sm border-b-2 border-sky-200 font-bold'
+                      : isHighlight
+                      ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white shadow-md shadow-orange-950/40 border border-amber-300/50 font-black'
                       : 'text-sky-100 hover:bg-blue-900/70 hover:text-white'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${isHighlight ? 'text-amber-100' : isActive ? 'text-white' : 'text-sky-300'}`} />
+                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : isHighlight ? 'text-amber-100' : 'text-sky-300'}`} />
                   <span>{item.label}</span>
-                  {isHighlight && (
-                    <span className="text-[9px] bg-rose-600 text-white px-1.5 py-0.2 rounded-full font-black">
-                      HOT
+                  {isHighlight && !isActive && (
+                    <span className="text-[9px] bg-white/25 text-white px-1.5 py-0.2 rounded-full font-black">
+                      ใหม่
                     </span>
                   )}
                 </Link>

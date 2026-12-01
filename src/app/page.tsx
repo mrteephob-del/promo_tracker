@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Header from '@/components/Header';
 import ImageUploader from '@/components/ImageUploader';
 import PromotionCard from '@/components/PromotionCard';
 import ImageModal from '@/components/ImageModal';
 import SuccessModal from '@/components/SuccessModal';
+import CategoryManagerModal from '@/components/CategoryManagerModal';
+import { getAllCategories, CustomCategoryConfig } from '@/lib/categories';
 import { PromotionItem, SheetRowData, PromoCategory, CATEGORIES } from '@/types';
 import { CompressedImageResult } from '@/lib/image';
 import { getBangkokTodayDMY, formatPrice } from '@/lib/calc';
@@ -26,7 +28,16 @@ import {
 
 export default function HomePage() {
   const [category, setCategory] = useState<PromoCategory>('coffee');
+  const [allCategories, setAllCategories] = useState<CustomCategoryConfig[]>([]);
+  const [isCatModalOpen, setIsCatModalOpen] = useState(false);
   const [step, setStep] = useState<'upload' | 'review'>('upload');
+
+  useEffect(() => {
+    setAllCategories(getAllCategories());
+    const handleUpdate = () => setAllCategories(getAllCategories());
+    window.addEventListener('categories-updated', handleUpdate);
+    return () => window.removeEventListener('categories-updated', handleUpdate);
+  }, []);
   const [items, setItems] = useState<PromotionItem[]>([]);
   const [compressedImages, setCompressedImages] = useState<CompressedImageResult[]>([]);
 
@@ -404,7 +415,7 @@ export default function HomePage() {
 
       <main className="flex-1 w-full max-w-[1920px] mx-auto p-4 sm:p-6 lg:px-8 pb-24 space-y-6">
         {/* Category Switcher Tabs (ระบบสลับประเภทสินค้า - ดีไซน์ราชการ ขาว/ฟ้า/น้ำเงิน) */}
-        <div className="flex flex-wrap p-1.5 bg-slate-200/90 border border-blue-200/70 rounded-2xl max-w-2xl mx-auto sm:mx-0 shadow-xs gap-1.5">
+        <div className="flex flex-wrap p-1.5 bg-slate-200/90 border border-blue-200/70 rounded-2xl max-w-4xl mx-auto sm:mx-0 shadow-xs gap-1.5 items-center">
           <button
             type="button"
             onClick={() => {
@@ -447,6 +458,31 @@ export default function HomePage() {
             </span>
           </button>
 
+          {/* Custom Categories */}
+          {allCategories.filter((c) => c.isCustom).map((customCat) => (
+            <button
+              key={customCat.id}
+              type="button"
+              onClick={() => {
+                setCategory(customCat.id);
+                if (step === 'upload') setItems([]);
+              }}
+              className={`flex-1 min-w-[140px] flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                category === customCat.id
+                  ? 'bg-[#0f2b5c] text-white shadow-md border-b-2 border-sky-400'
+                : 'text-slate-600 hover:text-blue-900 hover:bg-white/60'
+              }`}
+            >
+              <span className="text-base">{customCat.icon}</span>
+              <span>{customCat.name}</span>
+              <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                category === customCat.id ? 'bg-sky-500/25 text-sky-200 border border-sky-400/30' : 'bg-slate-300/80 text-slate-700'
+              }`}>
+                {customCat.sheetName}
+              </span>
+            </button>
+          ))}
+
           <button
             type="button"
             onClick={() => {
@@ -460,12 +496,23 @@ export default function HomePage() {
             }`}
           >
             <span className="text-base">⚡</span>
-            <span>สแกนรวม (กาแฟ + บะหมี่ + อื่นๆ)</span>
+            <span>สแกนรวม (ทุกหมวดหมู่)</span>
             <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
               category === 'all' ? 'bg-sky-500/25 text-sky-200 border border-sky-400/30' : 'bg-slate-300/80 text-slate-700'
             }`}>
               ALL
             </span>
+          </button>
+
+          {/* Button to open Category Manager */}
+          <button
+            type="button"
+            onClick={() => setIsCatModalOpen(true)}
+            className="flex items-center justify-center gap-1 py-2.5 px-3 rounded-xl text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-300/80 transition-all cursor-pointer shadow-2xs shrink-0"
+            title="เพิ่มหรือจัดการหมวดหมู่สินค้าใหม่"
+          >
+            <Plus className="w-4 h-4 text-amber-600" />
+            <span>เพิ่มหมวดหมู่</span>
           </button>
         </div>
 
@@ -479,7 +526,7 @@ export default function HomePage() {
                   <span>ระบบบริการบันทึกข้อมูล e-Service</span>
                 </span>
                 <span className="text-xs bg-[#081e3a] text-sky-200 border border-sky-400/30 px-3 py-1 rounded-full font-bold">
-                  แท็บฐานข้อมูลกลาง: {CATEGORIES[category].sheetName}
+                  แท็บฐานข้อมูลกลาง: {CATEGORIES[category]?.sheetName || allCategories.find((c) => c.id === category)?.sheetName || category.toUpperCase()}
                 </span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
@@ -487,14 +534,18 @@ export default function HomePage() {
                   ? 'ระบบบันทึกและสแกนรวมทุกหมวดหมู่ (กาแฟ + บะหมี่ โจ๊ก ข้าวต้ม + อื่นๆ)'
                   : category === 'coffee'
                   ? 'ระบบบันทึกและตรวจสอบราคาโปรโมชั่นกาแฟซอง'
-                  : 'ระบบบันทึกและตรวจสอบราคาโปรโมชั่น บะหมี่ โจ๊ก ข้าวต้ม'}
+                  : category === 'noodle'
+                  ? 'ระบบบันทึกและตรวจสอบราคาโปรโมชั่น บะหมี่ โจ๊ก ข้าวต้ม'
+                  : `ระบบบันทึกและตรวจสอบราคาโปรโมชั่น ${allCategories.find((c) => c.id === category)?.name || category}`}
               </h1>
               <p className="text-sky-100/90 text-xs sm:text-sm mt-1.5 max-w-2xl leading-relaxed">
                 {category === 'all'
                   ? 'ระบบสแกนและสกัดข้อมูลโปรโมชั่นทุกชนิดในใบปลิวหรือป้ายราคาในหน้าเดียว AI จะแยกประเภทและบันทึกลงชีต PRT (กาแฟ) และ NOODLE (บะหมี่/อาหาร) ให้อัตโนมัติ'
                   : category === 'coffee'
                   ? 'ระบบสกัดข้อมูลโปรโมชั่นของ 4 แบรนด์หลัก (เนสกาแฟ, มอคโคน่า, เบอร์ดี้, ซุปเปอร์) เพื่อติดตามดัชนีราคาและส่วนลดเฉลี่ย'
-                  : 'ระบบสกัดข้อมูลโปรโมชั่นบะหมี่กึ่งสำเร็จรูปทุกแบรนด์ โจ๊ก และข้าวต้ม เพื่อวิเคราะห์โครงสร้างราคาเปรียบเทียบ'}
+                  : category === 'noodle'
+                  ? 'ระบบสกัดข้อมูลโปรโมชั่นบะหมี่กึ่งสำเร็จรูปทุกแบรนด์ โจ๊ก และข้าวต้ม เพื่อวิเคราะห์โครงสร้างราคาเปรียบเทียบ'
+                  : (allCategories.find((c) => c.id === category)?.description || `ระบบสกัดข้อมูลโปรโมชั่นหมวดหมู่ ${category} และบันทึกลงชีตอัตโนมัติ`)}
               </p>
             </div>
 
@@ -697,6 +748,13 @@ export default function HomePage() {
         spreadsheetUrl={saveSuccessData?.spreadsheetUrl}
         imageUrls={saveSuccessData?.imageUrls}
         onUploadMore={handleUploadMore}
+      />
+
+      {/* Category Manager Modal */}
+      <CategoryManagerModal
+        isOpen={isCatModalOpen}
+        onClose={() => setIsCatModalOpen(false)}
+        onCategoriesChanged={() => setAllCategories(getAllCategories())}
       />
     </>
   );
