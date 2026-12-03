@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { History, PlusCircle, LayoutDashboard, KeyRound, Search } from 'lucide-react';
+import { PlusCircle, LayoutDashboard, Settings, Search } from 'lucide-react';
 import ApiKeyModal from '@/components/ApiKeyModal';
 
 export default function Header() {
@@ -13,7 +13,6 @@ export default function Header() {
   const navLinks: { href: string; label: string; shortLabel: string; icon: any; highlight?: boolean }[] = [
     { href: '/', label: 'บันทึกโปรโมชั่น', shortLabel: 'บันทึก', icon: PlusCircle },
     { href: '/search', label: 'ค้นหาสินค้า', shortLabel: 'ค้นหา', icon: Search, highlight: true },
-    { href: '/history', label: 'คลังประวัติข้อมูล', shortLabel: 'ประวัติ', icon: History },
     { href: '/dashboard', label: 'ศูนย์วิเคราะห์ข้อมูล', shortLabel: 'แดชบอร์ด', icon: LayoutDashboard },
   ];
 
@@ -100,27 +99,28 @@ export default function Header() {
               );
             })}
 
-            {/* API Key Modal Button */}
+            {/* Settings Gear Icon Button */}
             <button
               type="button"
               onClick={() => setIsKeyModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors bg-[#081e3a] hover:bg-blue-900 text-sky-200 hover:text-white border border-sky-400/40 cursor-pointer ml-1.5"
-              title="ตั้งค่า Google Gemini API Key"
+              className="p-2.5 rounded-xl transition-all bg-[#081e3a] hover:bg-blue-900 text-sky-200 hover:text-white border border-sky-400/40 cursor-pointer ml-1.5 group"
+              title="ตั้งค่าระบบ (API Key)"
+              aria-label="ตั้งค่าระบบ"
             >
-              <KeyRound className="w-4 h-4 text-amber-400" />
-              <span>ตั้งค่าระบบ</span>
+              <Settings className="w-4 h-4 sm:w-5 sm:h-5 text-sky-200 group-hover:text-white group-hover:rotate-45 transition-transform duration-300" />
             </button>
           </div>
 
-          {/* Mobile Right Quick Action (API Key) */}
+          {/* Mobile Right Quick Action (Settings Gear) */}
           <div className="md:hidden flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setIsKeyModalOpen(true)}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-100 bg-[#081e3a] hover:bg-blue-900 border border-sky-400/40 transition-colors"
+              className="p-2 rounded-xl text-sky-100 bg-[#081e3a] hover:bg-blue-900 border border-sky-400/40 transition-colors cursor-pointer"
+              title="ตั้งค่าระบบ"
+              aria-label="ตั้งค่าระบบ"
             >
-              <KeyRound className="w-3.5 h-3.5 text-amber-400" />
-              <span>ตั้งค่า</span>
+              <Settings className="w-4 h-4 text-sky-200" />
             </button>
           </div>
         </div>
