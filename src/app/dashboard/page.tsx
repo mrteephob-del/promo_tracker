@@ -3249,8 +3249,16 @@ export default function DashboardPage() {
                     <span>Mini BigC</span>
                   </span>
                   <span className="flex items-center gap-1.5">
+                    <span className="w-3 h-3 rounded-md bg-sky-500" />
+                    <span>Lotus&apos;s Go Fresh</span>
+                  </span>
+                  <span className="flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-md bg-rose-500" />
-                    <span>Lotus Go Fresh</span>
+                    <span>Tops</span>
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-3 h-3 rounded-md bg-indigo-500" />
+                    <span>อื่นๆ</span>
                   </span>
                 </div>
               </div>
@@ -3262,16 +3270,47 @@ export default function DashboardPage() {
                     const isPeak = m.month === monthlyInsights.peakMonth?.month;
                     const isRunnerUp = m.month === monthlyInsights.runnerUpMonth?.month;
                     const isSelected = selectedMonth === m.month;
-                    const heightPct = Math.max(8, (m.count / monthlyInsights.maxCount) * 100);
+                    const heightPct =
+                      m.count > 0 ? Math.max(10, (m.count / monthlyInsights.maxCount) * 100) : 0;
 
-                    const cjCount = m.stores['CJ More'] || 0;
-                    const bigcCount = m.stores['Mini BigC'] || 0;
-                    const lotusCount = (m.stores['Lotus Go Fresh'] || 0) + (m.stores["Lotus's"] || 0);
-                    const totalMonth = m.count || 1;
+                    // รวมจำนวนดีลแยกตามห้างแบบไม่สนตัวพิมพ์เล็ก/ใหญ่ และรองรับทุกห้างไม่ให้ตกหล่น
+                    let cjCount = 0;
+                    let bigcCount = 0;
+                    let lotusCount = 0;
+                    let topsCount = 0;
+                    let otherStoreCount = 0;
+
+                    Object.entries(m.stores || {}).forEach(([storeName, cnt]) => {
+                      const s = storeName.toLowerCase();
+                      if (s.includes('cj') || s.includes('ซีเจ')) {
+                        cjCount += cnt;
+                      } else if (s.includes('bigc') || s.includes('big c') || s.includes('บิ๊กซี')) {
+                        bigcCount += cnt;
+                      } else if (s.includes('lotus') || s.includes('โลตัส')) {
+                        lotusCount += cnt;
+                      } else if (s.includes('top') || s.includes('ท็อป')) {
+                        topsCount += cnt;
+                      } else {
+                        otherStoreCount += cnt;
+                      }
+                    });
+
+                    const totalMonth =
+                      cjCount + bigcCount + lotusCount + topsCount + otherStoreCount || m.count || 1;
 
                     const cjPct = (cjCount / totalMonth) * 100;
                     const bigcPct = (bigcCount / totalMonth) * 100;
                     const lotusPct = (lotusCount / totalMonth) * 100;
+                    const topsPct = (topsCount / totalMonth) * 100;
+                    const otherPct = (otherStoreCount / totalMonth) * 100;
+
+                    const tooltipParts = [
+                      cjCount > 0 ? `CJ More: ${cjCount}` : null,
+                      bigcCount > 0 ? `Mini BigC: ${bigcCount}` : null,
+                      lotusCount > 0 ? `Lotus's: ${lotusCount}` : null,
+                      topsCount > 0 ? `Tops: ${topsCount}` : null,
+                      otherStoreCount > 0 ? `อื่นๆ: ${otherStoreCount}` : null,
+                    ].filter(Boolean);
 
                     return (
                       <div
@@ -3279,7 +3318,7 @@ export default function DashboardPage() {
                         onClick={() => setSelectedMonth(isSelected ? null : m.month)}
                         className={`group flex flex-col items-center justify-end h-full cursor-pointer p-1 rounded-2xl transition-all ${isSelected ? 'bg-amber-50 ring-2 ring-amber-500 shadow-xs' : 'hover:bg-slate-50'
                           }`}
-                        title={`${m.fullName}: รวม ${m.count} ดีล (CJ: ${cjCount}, Mini BigC: ${bigcCount}, Lotus: ${lotusCount}) | ช่วงโปร: ${m.topPeriod || 'ไม่ระบุ'}`}
+                        title={`${m.fullName}: รวม ${m.count} ดีล${tooltipParts.length > 0 ? ` (${tooltipParts.join(', ')})` : ''} | ช่วงโปร: ${m.topPeriod || 'ไม่ระบุ'}`}
                       >
                         {/* Top Indicator Badge */}
                         <div className="text-center mb-1.5 transition-transform group-hover:-translate-y-1">
@@ -3301,36 +3340,54 @@ export default function DashboardPage() {
 
                         {/* Stacked Vertical Bar */}
                         <div className="w-full max-w-[46px] bg-slate-100 rounded-2xl p-1 flex flex-col justify-end h-full">
-                          <div
-                            style={{ height: `${heightPct}%` }}
-                            className={`w-full rounded-xl overflow-hidden flex flex-col-reverse shadow-2xs transition-all duration-500 ${isSelected ? 'ring-2 ring-amber-500' : ''
-                              }`}
-                          >
-                            {/* CJ More segment */}
-                            {cjCount > 0 && (
-                              <div
-                                style={{ height: `${cjPct}%` }}
-                                className="bg-orange-500 w-full hover:brightness-110 transition-all"
-                                title={`CJ More: ${cjCount} ดีล`}
-                              />
-                            )}
-                            {/* Mini BigC segment */}
-                            {bigcCount > 0 && (
-                              <div
-                                style={{ height: `${bigcPct}%` }}
-                                className="bg-emerald-500 w-full hover:brightness-110 transition-all"
-                                title={`Mini BigC: ${bigcCount} ดีล`}
-                              />
-                            )}
-                            {/* Lotus segment */}
-                            {lotusCount > 0 && (
-                              <div
-                                style={{ height: `${lotusPct}%` }}
-                                className="bg-rose-500 w-full hover:brightness-110 transition-all"
-                                title={`Lotus Go Fresh: ${lotusCount} ดีล`}
-                              />
-                            )}
-                          </div>
+                          {m.count > 0 && (
+                            <div
+                              style={{ height: `${heightPct}%` }}
+                              className={`w-full rounded-xl overflow-hidden flex flex-col-reverse shadow-2xs transition-all duration-500 ${isSelected ? 'ring-2 ring-amber-500' : ''
+                                }`}
+                            >
+                              {/* CJ More segment */}
+                              {cjCount > 0 && (
+                                <div
+                                  style={{ height: `${cjPct}%` }}
+                                  className="bg-orange-500 w-full hover:brightness-110 transition-all"
+                                  title={`CJ More: ${cjCount} ดีล`}
+                                />
+                              )}
+                              {/* Mini BigC segment */}
+                              {bigcCount > 0 && (
+                                <div
+                                  style={{ height: `${bigcPct}%` }}
+                                  className="bg-emerald-500 w-full hover:brightness-110 transition-all"
+                                  title={`Mini BigC: ${bigcCount} ดีล`}
+                                />
+                              )}
+                              {/* Lotus's Go Fresh segment */}
+                              {lotusCount > 0 && (
+                                <div
+                                  style={{ height: `${lotusPct}%` }}
+                                  className="bg-sky-500 w-full hover:brightness-110 transition-all"
+                                  title={`Lotus's Go Fresh: ${lotusCount} ดีล`}
+                                />
+                              )}
+                              {/* Tops segment */}
+                              {topsCount > 0 && (
+                                <div
+                                  style={{ height: `${topsPct}%` }}
+                                  className="bg-rose-500 w-full hover:brightness-110 transition-all"
+                                  title={`Tops: ${topsCount} ดีล`}
+                                />
+                              )}
+                              {/* Other stores segment */}
+                              {otherStoreCount > 0 && (
+                                <div
+                                  style={{ height: `${otherPct}%` }}
+                                  className="bg-indigo-500 w-full hover:brightness-110 transition-all"
+                                  title={`ห้างอื่นๆ: ${otherStoreCount} ดีล`}
+                                />
+                              )}
+                            </div>
+                          )}
                         </div>
 
                         {/* Month Label & Discount */}
