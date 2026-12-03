@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { History, PlusCircle, LayoutDashboard, KeyRound, Landmark, Search } from 'lucide-react';
+import { History, PlusCircle, LayoutDashboard, KeyRound, Search } from 'lucide-react';
 import ApiKeyModal from '@/components/ApiKeyModal';
 
 export default function Header() {
@@ -22,22 +22,51 @@ export default function Header() {
       {/* MAIN NAVBAR */}
       <header className="sticky top-0 z-40 bg-[#0d2b5c] text-white border-b-2 border-sky-400 shadow-md">
         <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 h-15 sm:h-17 flex items-center justify-between">
-          {/* Logo & Official Brand */}
+          {/* Custom System Logo & Brand */}
           <Link href="/" className="flex items-center gap-2.5 sm:gap-3 group">
-            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-tr from-[#0a2342] via-[#0f346b] to-sky-600 border border-sky-300/40 text-amber-400 flex items-center justify-center shadow-md shadow-blue-950/40 shrink-0 group-hover:scale-105 transition-transform">
-              <Landmark className="w-5 h-5 sm:w-6 sm:h-6 text-amber-300 drop-shadow-xs" />
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-[#071a34] via-[#0f346b] to-[#0284c7] border border-sky-300/40 flex items-center justify-center shadow-lg shadow-blue-950/50 shrink-0 group-hover:scale-105 group-hover:border-sky-300/70 transition-all relative overflow-hidden">
+              <svg
+                viewBox="0 0 40 40"
+                className="w-7 h-7 sm:w-8 sm:h-8"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+              >
+                {/* AI Scanner Frame Corners */}
+                <path
+                  d="M6 12V8.5C6 7.12 7.12 6 8.5 6H12M28 6H31.5C32.88 6 34 7.12 34 8.5V12M34 28V31.5C34 32.88 32.88 34 31.5 34H28M12 34H8.5C7.12 34 6 32.88 6 31.5V28"
+                  stroke="#7dd3fc"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  opacity="0.7"
+                />
+                {/* Analytics Data Bars */}
+                <rect x="11" y="22" width="4" height="8" rx="1.5" fill="#bae6fd" opacity="0.85" />
+                <rect x="18" y="17" width="4" height="13" rx="1.5" fill="#38bdf8" />
+                <rect x="25" y="12" width="4" height="18" rx="1.5" fill="#ffffff" />
+                {/* Trend / Tracking Signal Line */}
+                <path
+                  d="M11 19L18 14L23 16L29.5 9.5"
+                  stroke="#fbbf24"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                {/* Active Signal Node */}
+                <circle cx="29.5" cy="9.5" r="2.6" fill="#fbbf24" stroke="#071a34" strokeWidth="1" />
+              </svg>
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-black text-sm sm:text-base text-white tracking-tight block leading-tight">
-                  ระบบติดตามและวิเคราะห์ราคาโปรโมชั่น
+                  PromoTrack
                 </span>
-                <span className="hidden lg:inline text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/30">
-                  e-Price Monitor
+                <span className="hidden sm:inline text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-400/20 text-sky-200 border border-sky-300/30 tracking-wide">
+                  ANALYTICS
                 </span>
               </div>
-              <span className="hidden sm:block text-[11px] text-sky-200 font-medium leading-tight mt-0.5">
-                ระบบสารสนเทศเพื่อการคุ้มครองผู้บริโภคและการพาณิชย์
+              <span className="hidden sm:block text-[11px] text-sky-200/90 font-medium leading-tight mt-0.5">
+                ระบบติดตามและวิเคราะห์โปรโมชั่นคู่แข่ง
               </span>
             </div>
           </Link>
