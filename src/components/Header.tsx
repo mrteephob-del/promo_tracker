@@ -1,33 +1,14 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { History, PlusCircle, LayoutDashboard, KeyRound, Landmark, ShieldCheck, Search } from 'lucide-react';
+import { History, PlusCircle, LayoutDashboard, KeyRound, Landmark, Search } from 'lucide-react';
 import ApiKeyModal from '@/components/ApiKeyModal';
 
 export default function Header() {
   const pathname = usePathname();
   const [isKeyModalOpen, setIsKeyModalOpen] = useState(false);
-  const [thaiDateStr, setThaiDateStr] = useState('');
-
-  useEffect(() => {
-    try {
-      const now = new Date();
-      const thaiMonths = [
-        'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
-        'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
-      ];
-      const thaiDays = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
-      const dayName = thaiDays[now.getDay()];
-      const day = now.getDate();
-      const month = thaiMonths[now.getMonth()];
-      const year = now.getFullYear() + 543;
-      setThaiDateStr(`วัน${dayName}ที่ ${day} ${month} พ.ศ. ${year}`);
-    } catch {
-      // fallback
-    }
-  }, []);
 
   const navLinks: { href: string; label: string; shortLabel: string; icon: any; highlight?: boolean }[] = [
     { href: '/', label: 'บันทึกโปรโมชั่น', shortLabel: 'บันทึก', icon: PlusCircle },
@@ -38,34 +19,7 @@ export default function Header() {
 
   return (
     <>
-      {/* THAI GOVERNMENT TOP SERVICE RIBBON */}
-      <div className="bg-[#071d3a] text-sky-200/90 text-[11px] py-1 px-4 sm:px-6 lg:px-8 border-b border-blue-900/50">
-        <div className="w-full max-w-[1920px] mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2 truncate">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-            <span className="font-semibold text-white tracking-wide truncate">
-              ระบบสารสนเทศกลาง e-Service ภาครัฐ
-            </span>
-            <span className="hidden md:inline text-sky-400/60">|</span>
-            <span className="hidden md:inline truncate text-sky-200/80">
-              การติดตามและตรวจสอบราคาโปรโมชั่นสินค้าอุปโภคบริโภค
-            </span>
-          </div>
-
-          <div className="flex items-center gap-3 shrink-0 text-[10px] sm:text-[11px]">
-            {thaiDateStr && (
-              <span className="hidden sm:inline text-sky-300/90 font-medium">
-                {thaiDateStr}
-              </span>
-            )}
-            <span className="px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-500/30 font-bold text-[10px]">
-              ระบบออนไลน์
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* MAIN THAI GOVERNMENT NAVBAR */}
+      {/* MAIN NAVBAR */}
       <header className="sticky top-0 z-40 bg-[#0d2b5c] text-white border-b-2 border-sky-400 shadow-md">
         <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 h-15 sm:h-17 flex items-center justify-between">
           {/* Logo & Official Brand */}
