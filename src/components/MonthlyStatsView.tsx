@@ -254,26 +254,30 @@ export default function MonthlyStatsView({
           </div>
         </button>
 
-        {/* Deepest Discount Month */}
+        {/* Runner-up Month (อันดับ 2) */}
         <button
           type="button"
           onClick={() =>
-            monthlyInsights.deepestDiscMonth &&
-            handleSelectMonth(monthlyInsights.deepestDiscMonth.month)
+            monthlyInsights.runnerUpMonth &&
+            handleSelectMonth(monthlyInsights.runnerUpMonth.month)
           }
           className="bg-white rounded-2xl p-5 border border-slate-200/80 hover:border-slate-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)] text-left transition-colors cursor-pointer"
         >
-          <div className="text-xs font-semibold text-slate-500">เดือนที่ลดเฉลี่ยแรงสุด</div>
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-500">เดือนจัดโปรรองอันดับ 2</span>
+            <span className="text-[11px] font-semibold text-slate-400">อันดับ 2</span>
+          </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-              {monthlyInsights.deepestDiscMonth?.fullName || '-'}
+              {monthlyInsights.runnerUpMonth?.fullName || '-'}
             </span>
-            <span className="text-lg font-bold text-rose-600">
-              -{monthlyInsights.deepestDiscMonth?.avgDiscount || 0}%
+            <span className="text-sm font-bold text-slate-600">
+              {monthlyInsights.runnerUpMonth?.count || 0} ดีล
             </span>
           </div>
           <div className="mt-2 text-xs text-slate-500 truncate">
-            เฉลี่ยจาก {monthlyInsights.deepestDiscMonth?.count || 0} ดีลในเดือนนี้
+            {monthlyInsights.runnerUpMonth?.percent || 0}% ของทั้งปี · ห้างเด่น{' '}
+            <strong className="text-slate-700">{monthlyInsights.runnerUpMonth?.topStore || '-'}</strong>
           </div>
         </button>
 
@@ -383,7 +387,7 @@ export default function MonthlyStatsView({
                     )}
                   </div>
 
-                  {/* Month Name & Avg Disc */}
+                  {/* Month Name & Share */}
                   <div className="mt-2 text-center">
                     <span
                       className={`text-xs block ${
@@ -397,7 +401,7 @@ export default function MonthlyStatsView({
                       {m.name}
                     </span>
                     <span className="text-[10px] text-slate-400 block">
-                      {m.avgDiscount > 0 ? `-${m.avgDiscount}%` : '-'}
+                      {m.count > 0 ? `${m.percent}%` : '-'}
                     </span>
                   </div>
                 </button>
@@ -420,11 +424,6 @@ export default function MonthlyStatsView({
                 <span className="px-2.5 py-0.5 rounded-full bg-[#0f2b5c] text-white text-xs font-bold">
                   {selectedMonthItems.length} รายการ
                 </span>
-                {selectedMonthInfo.avgDiscount > 0 && (
-                  <span className="text-xs font-semibold text-rose-600">
-                    ลดเฉลี่ย -{selectedMonthInfo.avgDiscount}%
-                  </span>
-                )}
               </div>
               <p className="text-xs text-slate-500 mt-1">
                 ห้างเด่น: <strong className="text-slate-800">{selectedMonthInfo.topStore}</strong> · แบรนด์เด่น:{' '}

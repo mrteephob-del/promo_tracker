@@ -603,8 +603,7 @@ export default function ProductSearchPage() {
                   <span className="text-xs font-bold text-slate-400">รายการ</span>
                 </div>
                 <p className="text-[11px] text-slate-500 mt-1 font-medium">
-                  พบใน <strong className="text-[#0f2b5c]">{summary.uniqueStoresCount} ห้าง</strong> · ส่วนลดเฉลี่ย{' '}
-                  <strong className="text-rose-600">-{summary.avgDiscount}%</strong>
+                  พบใน <strong className="text-[#0f2b5c]">{summary.uniqueStoresCount} ห้าง</strong>
                 </p>
               </div>
 
