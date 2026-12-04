@@ -840,8 +840,9 @@ export default function DashboardPage() {
 
   // Modal ดูรายละเอียดสินค้าและโปรโมชั่น (Product Detail Modal)
   const [selectedProductModal, setSelectedProductModal] = useState<any | null>(null);
-  // Hover state สำหรับ Pie Chart สัดส่วนโปรโมชั่นแต่ละห้าง
+  // Hover state สำหรับ Pie Chart สัดส่วนโปรโมชั่นแต่ละห้าง และรูปแบบโปรโมชั่น
   const [hoveredStoreSlice, setHoveredStoreSlice] = useState<string | null>(null);
+  const [hoveredMechanicSlice, setHoveredMechanicSlice] = useState<string | null>(null);
   // Modal เจาะลึกโปรแต่ละห้างตามระดับราคา (ซอง 7 บ., 15 บ.) และขนาดแพ็ก (แพ็ก 4, 5, 10)
   const [packagingDrilldown, setPackagingDrilldown] = useState<{
     format: PackagingFormat;
@@ -3004,7 +3005,7 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              {/* Card: Promo Mechanics Breakdown */}
+              {/* Card: Promo Mechanics Pie Chart */}
               <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between gap-2">
@@ -3014,52 +3015,212 @@ export default function DashboardPage() {
                     </span>
                   </div>
                   <p className="text-xs text-slate-400 mt-0.5 mb-5">
-                    สัดส่วนประเภทโปรโมชั่นที่พบในใบปลิวและป้ายราคา
+                    สัดส่วนประเภทโปรโมชั่นที่พบในใบปลิวและป้ายราคา (Pie Chart)
                   </p>
 
-                  {/* Clean Segmented Bar */}
-                  <div className="w-full h-3 rounded-full overflow-hidden flex gap-0.5 mb-5 bg-slate-100">
-                    {promoMechanics.map((p, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => {
-                          setSelectedMechanicModal(p.label);
-                          setMechanicSearchQuery('');
-                          setMechanicStoreFilter('all');
-                        }}
-                        style={{ width: `${p.percent}%`, backgroundColor: p.color }}
-                        title={`${p.label}: ${p.count} รายการ (${p.percent}%)`}
-                        className="h-full hover:opacity-80 transition-opacity cursor-pointer first:rounded-l-full last:rounded-r-full"
-                      />
-                    ))}
-                  </div>
+                  {(() => {
+                    const activeMechanics = promoMechanics.filter((p) => p.count > 0);
+                    const totalMechanicDeals =
+                      activeMechanics.reduce((sum, p) => sum + p.count, 0) || 1;
 
-                  {/* Clean Clickable Legend */}
-                  <div className="space-y-1.5">
-                    {promoMechanics.map((p, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => {
-                          setSelectedMechanicModal(p.label);
-                          setMechanicSearchQuery('');
-                          setMechanicStoreFilter('all');
-                        }}
-                        className="w-full flex items-center justify-between text-xs py-2 px-3 rounded-xl hover:bg-slate-50 transition-colors cursor-pointer text-left group"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: p.color }} />
-                          <span className="font-medium text-slate-700 group-hover:text-[#0f2b5c]">{p.label}</span>
+                    const cx = 110;
+                    const cy = 110;
+                    const r = 90;
+                    let cumulativeAngle = -Math.PI / 2;
+
+                    const slices = activeMechanics.map((p) => {
+                      const fraction = p.count / totalMechanicDeals;
+                      const sharePct = Number((fraction * 100).toFixed(1));
+                      const angle = fraction * Math.PI * 2;
+                      const startAngle = cumulativeAngle;
+                      const endAngle = cumulativeAngle + angle;
+                      const midAngle = startAngle + angle / 2;
+                      cumulativeAngle = endAngle;
+
+                      const x1 = cx + r * Math.cos(startAngle);
+                      const y1 = cy + r * Math.sin(startAngle);
+                      const x2 = cx + r * Math.cos(endAngle);
+                      const y2 = cy + r * Math.sin(endAngle);
+                      const largeArcFlag = angle > Math.PI ? 1 : 0;
+
+                      const pathData = `M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArcFlag} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
+                      const labelX = cx + r * 0.62 * Math.cos(midAngle);
+                      const labelY = cy + r * 0.62 * Math.sin(midAngle);
+                      const popX = 5 * Math.cos(midAngle);
+                      const popY = 5 * Math.sin(midAngle);
+
+                      return {
+                        ...p,
+                        sharePct,
+                        pathData,
+                        labelX,
+                        labelY,
+                        popX,
+                        popY,
+                      };
+                    });
+
+                    const openMechanic = (label: string) => {
+                      setSelectedMechanicModal(label);
+                      setMechanicSearchQuery('');
+                      setMechanicStoreFilter('all');
+                    };
+
+                    if (slices.length === 0) {
+                      return (
+                        <div className="py-10 text-center text-xs text-slate-400">
+                          ยังไม่มีข้อมูลรูปแบบโปรโมชั่น
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-slate-900">{p.count} รายการ</span>
-                          <span className="text-slate-400 w-10 text-right">{p.percent}%</span>
-                          <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-600 transition-colors" />
+                      );
+                    }
+
+                    return (
+                      <div className="flex flex-col sm:flex-row items-center gap-6">
+                        {/* Interactive SVG Pie Chart */}
+                        <div className="w-44 h-44 sm:w-48 sm:h-48 shrink-0">
+                          <svg
+                            viewBox="0 0 220 220"
+                            className="w-full h-full overflow-visible"
+                            role="img"
+                            aria-label="กราฟวงกลมสัดส่วนรูปแบบโปรโมชั่น"
+                          >
+                            {slices.length === 1 ? (
+                              <g
+                                className="cursor-pointer"
+                                onClick={() => openMechanic(slices[0].label)}
+                              >
+                                <circle
+                                  cx={cx}
+                                  cy={cy}
+                                  r={r}
+                                  fill={slices[0].color}
+                                  stroke="#ffffff"
+                                  strokeWidth="2.5"
+                                />
+                                <text
+                                  x={cx}
+                                  y={cy + 4}
+                                  textAnchor="middle"
+                                  fill="#ffffff"
+                                  fontSize="13"
+                                  fontWeight="800"
+                                >
+                                  100%
+                                </text>
+                              </g>
+                            ) : (
+                              slices.map((sl) => {
+                                const isActive = hoveredMechanicSlice === sl.label;
+                                const isDimmed =
+                                  hoveredMechanicSlice !== null &&
+                                  hoveredMechanicSlice !== sl.label;
+
+                                return (
+                                  <g
+                                    key={sl.label}
+                                    transform={
+                                      isActive
+                                        ? `translate(${sl.popX.toFixed(2)}, ${sl.popY.toFixed(2)})`
+                                        : 'translate(0, 0)'
+                                    }
+                                    style={{
+                                      opacity: isDimmed ? 0.42 : 1,
+                                      transition:
+                                        'transform 180ms ease-out, opacity 180ms ease-out',
+                                    }}
+                                    className="cursor-pointer"
+                                    onMouseEnter={() => setHoveredMechanicSlice(sl.label)}
+                                    onMouseLeave={() => setHoveredMechanicSlice(null)}
+                                    onClick={() => openMechanic(sl.label)}
+                                  >
+                                    <path
+                                      d={sl.pathData}
+                                      fill={sl.color}
+                                      stroke="#ffffff"
+                                      strokeWidth="2.5"
+                                      strokeLinejoin="round"
+                                    >
+                                      <title>{`${sl.label}: ${sl.count} รายการ (${sl.sharePct}%)`}</title>
+                                    </path>
+                                    {sl.sharePct >= 8 && (
+                                      <text
+                                        x={sl.labelX}
+                                        y={sl.labelY + 4}
+                                        textAnchor="middle"
+                                        fill="#ffffff"
+                                        fontSize="11.5"
+                                        fontWeight="800"
+                                        className="pointer-events-none select-none"
+                                      >
+                                        {sl.sharePct}%
+                                      </text>
+                                    )}
+                                  </g>
+                                );
+                              })
+                            )}
+                          </svg>
                         </div>
-                      </button>
-                    ))}
-                  </div>
+
+                        {/* Interactive Clickable Legend */}
+                        <div className="flex-1 w-full space-y-2">
+                          {slices.map((sl) => {
+                            const isHovered = hoveredMechanicSlice === sl.label;
+                            return (
+                              <button
+                                key={sl.label}
+                                type="button"
+                                onMouseEnter={() => setHoveredMechanicSlice(sl.label)}
+                                onMouseLeave={() => setHoveredMechanicSlice(null)}
+                                onClick={() => openMechanic(sl.label)}
+                                className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left transition-all cursor-pointer group ${
+                                  isHovered
+                                    ? 'bg-slate-50 border-slate-300 text-slate-900'
+                                    : 'bg-white border-slate-100 hover:bg-slate-50 text-slate-800'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <span
+                                    className="w-3 h-3 rounded-full shrink-0"
+                                    style={{ backgroundColor: sl.color }}
+                                  />
+                                  <span className="text-xs font-semibold truncate group-hover:text-[#0f2b5c]">
+                                    {sl.label}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0 text-xs">
+                                  <span className="font-bold text-slate-900">
+                                    {sl.count}
+                                  </span>
+                                  <span className="font-semibold min-w-[44px] text-right px-1.5 py-0.5 rounded-md text-[11px] bg-slate-100 text-slate-600">
+                                    {sl.sharePct}%
+                                  </span>
+                                  <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-600 transition-colors" />
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                {/* Bottom Summary Footer */}
+                <div className="pt-3 mt-4 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+                  <span>
+                    รวมทั้งหมด{' '}
+                    <strong className="text-slate-700">
+                      {promoMechanics.reduce((sum, p) => sum + p.count, 0)} รายการ
+                    </strong>{' '}
+                    ({promoMechanics.filter((p) => p.count > 0).length} รูปแบบ)
+                  </span>
+                  {promoMechanics[0] && (
+                    <span>
+                      พบบ่อยสุด:{' '}
+                      <strong className="text-slate-700">{promoMechanics[0].label}</strong>
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
