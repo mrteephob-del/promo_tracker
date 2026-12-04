@@ -4,7 +4,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import Header from '@/components/Header';
 import StoreLogo from '@/components/StoreLogo';
-import CrossStoreMatchModal from '@/components/CrossStoreMatchModal';
 import PriceHistoryCard from '@/components/PriceHistoryCard';
 import CategoryManagerModal from '@/components/CategoryManagerModal';
 import PackagingPromoBreakdownModal from '@/components/PackagingPromoBreakdownModal';
@@ -36,7 +35,6 @@ import {
   PieChart as PieIcon,
   BarChart3,
   CheckCircle2,
-  Swords,
   Crown,
   Clock,
   ShieldCheck,
@@ -74,8 +72,6 @@ import {
   calculatePricePerSachet,
   classifyNoodleSubCategory,
   formatPeriodDisplay,
-  buildCrossStoreComparisons,
-  CrossStoreComparisonItem,
   buildMonthlyStats,
   MonthlyStatsItem,
   MONTH_NAMES_SHORT,
@@ -793,12 +789,9 @@ export default function DashboardPage() {
   const [selectedBrand, setSelectedBrand] = useState<string>('all');
   const [isViewingOtherBrands, setIsViewingOtherBrands] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [instantRadarQuery, setInstantRadarQuery] = useState<string>('');
 
   // Modal ดูรูปภาพขยายใหญ่
   const [previewImage, setPreviewImage] = useState<{ url: string; title: string; store: string } | null>(null);
-  // Modal เปรียบเทียบราคาข้ามห้างทันที (Instant Cross-Store Match)
-  const [crossStoreMatchItem, setCrossStoreMatchItem] = useState<any | null>(null);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
 
   // Desktop Sidebar State: ควบคุมการเปิด/ปิด แบบสไลด์ (Collapsible Sliding Sidebar) เพื่อขยายพื้นที่ดูข้อมูล
@@ -1069,41 +1062,6 @@ export default function DashboardPage() {
     if (selectedBrand === 'all') return filteredListWithoutBrand;
     return filteredListWithoutBrand.filter((item) => item.brand === selectedBrand);
   }, [filteredListWithoutBrand, selectedBrand]);
-
-  // คำนวณสินค้ารุ่นเดียวกันที่ขายข้ามห้าง (Cross-Store SKU Comparison)
-  const crossStoreList = useMemo(() => {
-    return buildCrossStoreComparisons(filteredList);
-  }, [filteredList]);
-
-  // สรุปสถิติสงครามราคาข้ามห้าง (ใครชนะราคาถูกที่สุดบ่อยที่สุด)
-  const priceWarSummary = useMemo(() => {
-    const wins: Record<string, number> = {};
-    let totalCompared = crossStoreList.length;
-    let maxSaving = 0;
-    let maxSavingName = '-';
-
-    crossStoreList.forEach((item) => {
-      item.cheapestStores.forEach((s) => {
-        wins[s] = (wins[s] || 0) + 1;
-      });
-
-      if (item.diff > maxSaving) {
-        maxSaving = item.diff;
-        maxSavingName = item.name;
-      }
-    });
-
-    const sortedWins = Object.entries(wins).sort((a, b) => b[1] - a[1]);
-    return {
-      totalCompared,
-      sortedWins,
-      topWinner: sortedWins[0] ? sortedWins[0][0] : '-',
-      topWinnerWins: sortedWins[0] ? sortedWins[0][1] : 0,
-      topWinnerPercent: totalCompared > 0 && sortedWins[0] ? ((sortedWins[0][1] / totalCompared) * 100).toFixed(0) : '0',
-      maxSaving,
-      maxSavingName,
-    };
-  }, [crossStoreList]);
 
   // สถิติรายเดือน (Monthly Seasonality)
   const monthlyStats = useMemo(() => {
@@ -2066,13 +2024,6 @@ export default function DashboardPage() {
                         >
                           รายละเอียด
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setCrossStoreMatchItem(item)}
-                          className="px-2.5 py-1 rounded-lg bg-[#0f2b5c] hover:bg-blue-950 text-[11px] font-bold text-white cursor-pointer"
-                        >
-                          เทียบห้าง
-                        </button>
                       </div>
                     </div>
                   </div>
@@ -2893,98 +2844,31 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* SLIM BOTTOM TOOLS: Cross-Store Quick Compare & 12-Month Summary Link */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {/* Quick Cross-Store Compare (Clean Slim White Card) */}
-              <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col sm:flex-row sm:items-center gap-3">
-                <div className="shrink-0">
-                  <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <Swords className="w-3.5 h-3.5 text-[#0f2b5c]" />
-                    <span>เทียบราคาข้ามห้างด่วน</span>
-                  </div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">เทียบราคา 4 ห้างในคลิกเดียว</div>
+            {/* SLIM BOTTOM TOOL: 12-Month Summary Link */}
+            <button
+              type="button"
+              onClick={() => setViewMode('monthly')}
+              className="w-full bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 hover:border-slate-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex items-center justify-between gap-4 text-left transition-colors cursor-pointer group"
+            >
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                  <CalendarDays className="w-3.5 h-3.5 text-[#0f2b5c]" />
+                  <span>แนวโน้มการจัดโปรโมชั่นรายเดือน (12 เดือน)</span>
                 </div>
-                <div className="flex items-center gap-2 flex-1">
-                  <input
-                    type="text"
-                    placeholder="พิมพ์ชื่อสินค้า เช่น มาม่า ต้มยำกุ้ง..."
-                    value={instantRadarQuery}
-                    onChange={(e) => setInstantRadarQuery(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && instantRadarQuery.trim()) {
-                        const query = instantRadarQuery.trim().toLowerCase();
-                        const matched = rawList.find((r) =>
-                          r.itemName.toLowerCase().includes(query) ||
-                          r.brand.toLowerCase().includes(query)
-                        );
-                        setCrossStoreMatchItem(
-                          matched || {
-                            itemName: instantRadarQuery.trim(),
-                            brand: 'ทั่วไป',
-                            category: 'noodle',
-                            store: 'CJ More',
-                            proPrice: 15,
-                            retailPrice: 18,
-                            packSize: 1,
-                          }
-                        );
-                      }
-                    }}
-                    className="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 focus:border-[#0f2b5c] focus:bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const query = instantRadarQuery.trim().toLowerCase() || 'มาม่า';
-                      const matched = rawList.find((r) =>
-                        r.itemName.toLowerCase().includes(query) ||
-                        r.brand.toLowerCase().includes(query)
-                      );
-                      setCrossStoreMatchItem(
-                        matched || rawList[0] || {
-                          itemName: 'มาม่า ต้มยำกุ้ง',
-                          brand: 'มาม่า',
-                          category: 'noodle',
-                          store: 'CJ More',
-                          proPrice: 15,
-                          retailPrice: 18,
-                          packSize: 1,
-                        }
-                      );
-                    }}
-                    className="px-3.5 py-2 rounded-xl bg-[#0f2b5c] hover:bg-blue-950 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
-                  >
-                    เทียบราคา
-                  </button>
+                <div className="text-[11px] text-slate-500 mt-1 truncate">
+                  จัดโปรสูงสุด: <strong className="text-slate-800">{monthlyInsights.peakMonth?.fullName || '-'}</strong> ({monthlyInsights.peakMonth?.count || 0} ดีล)
+                  {monthlyInsights.runnerUpMonth && (
+                    <>
+                      {' '}· อันดับ 2: <strong className="text-slate-800">{monthlyInsights.runnerUpMonth.fullName}</strong> ({monthlyInsights.runnerUpMonth.count} ดีล)
+                    </>
+                  )}
                 </div>
               </div>
-
-              {/* 12-Month Seasonality Shortcut (Clean Slim Card) */}
-              <button
-                type="button"
-                onClick={() => setViewMode('monthly')}
-                className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 hover:border-slate-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex items-center justify-between gap-4 text-left transition-colors cursor-pointer group"
-              >
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <CalendarDays className="w-3.5 h-3.5 text-[#0f2b5c]" />
-                    <span>แนวโน้มการจัดโปรโมชั่นรายเดือน (12 เดือน)</span>
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-1 truncate">
-                    จัดโปรสูงสุด: <strong className="text-slate-800">{monthlyInsights.peakMonth?.fullName || '-'}</strong> ({monthlyInsights.peakMonth?.count || 0} ดีล)
-                    {monthlyInsights.runnerUpMonth && (
-                      <>
-                        {' '}· อันดับ 2: <strong className="text-slate-800">{monthlyInsights.runnerUpMonth.fullName}</strong> ({monthlyInsights.runnerUpMonth.count} ดีล)
-                      </>
-                    )}
-                  </div>
-                </div>
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0f2b5c] shrink-0 group-hover:translate-x-0.5 transition-transform">
-                  <span>ดูกราฟ</span>
-                  <ChevronRight className="w-4 h-4" />
-                </span>
-              </button>
-            </div>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0f2b5c] shrink-0 group-hover:translate-x-0.5 transition-transform">
+                <span>ดูกราฟ</span>
+                <ChevronRight className="w-4 h-4" />
+              </span>
+            </button>
           </div>
         )}
 
@@ -2997,7 +2881,6 @@ export default function DashboardPage() {
             selectedMonth={selectedMonth}
             setSelectedMonth={setSelectedMonth}
             onSelectProduct={(item) => setSelectedProductModal(item)}
-            onCrossStoreCompare={(item) => setCrossStoreMatchItem(item)}
             onPreviewImage={(img) => setPreviewImage(img)}
           />
         )}
@@ -3008,7 +2891,6 @@ export default function DashboardPage() {
             frequencyAnalytics={frequencyAnalytics}
             filteredList={filteredList}
             onSelectProduct={(item) => setSelectedProductModal(item)}
-            onCrossStoreCompare={(item) => setCrossStoreMatchItem(item)}
             onPreviewImage={(img) => setPreviewImage(img)}
           />
         )}
@@ -3322,20 +3204,8 @@ export default function DashboardPage() {
                             )}
                           </div>
 
-                          <div className="flex items-center gap-1.5 mt-1 sm:mt-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedMechanicModal(null);
-                                setCrossStoreMatchItem(r);
-                              }}
-                              className="px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow-2xs transition-all"
-                              title="ดูราคาของสินค้านี้ในห้างอื่นทันที (Cross-Store Radar)"
-                            >
-                              <Swords className="w-3 h-3 text-sky-700" />
-                              <span>เทียบราคา</span>
-                            </button>
-                            {r.imageUrl && (
+                          {r.imageUrl && (
+                            <div className="flex items-center gap-1.5 mt-1 sm:mt-1.5">
                               <a
                                 href={r.imageUrl}
                                 target="_blank"
@@ -3345,8 +3215,8 @@ export default function DashboardPage() {
                                 <span>เปิดดูรูป</span>
                                 <ExternalLink className="w-3 h-3" />
                               </a>
-                            )}
-                          </div>
+                            </div>
+                          )}
                         </div>
                       </div>
                     );
@@ -3481,19 +3351,6 @@ export default function DashboardPage() {
                               </a>
                             )}
                           </div>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedMechanicModal(null);
-                              setCrossStoreMatchItem(r);
-                            }}
-                            className="w-full py-1.5 px-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs transition-all"
-                            title="ดูราคาของสินค้านี้ในห้างอื่นทันที (Cross-Store Radar)"
-                          >
-                            <Swords className="w-3.5 h-3.5 text-sky-700" />
-                            <span>เทียบราคาห้างอื่น</span>
-                          </button>
                         </div>
                       </div>
                     );
@@ -3714,21 +3571,8 @@ export default function DashboardPage() {
               </div>
 
               {/* Action Buttons */}
-              <div className="pt-2 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const item = selectedProductModal;
-                    setSelectedProductModal(null);
-                    setCrossStoreMatchItem(item);
-                  }}
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#0f2b5c] to-[#1a428a] hover:from-[#163a75] hover:to-[#2252a5] text-white text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm hover:shadow"
-                >
-                  <Swords className="w-4 h-4 text-amber-400" />
-                  <span>ดูราคาห้างอื่นทันที (Cross-Store Radar)</span>
-                </button>
-
-                {selectedProductModal.imageUrl && (
+              {selectedProductModal.imageUrl && (
+                <div className="pt-2 flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -3740,14 +3584,14 @@ export default function DashboardPage() {
                         store: item.store,
                       });
                     }}
-                    className="py-2.5 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="w-full py-2.5 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                     title="ดูรูปภาพขยายใหญ่"
                   >
                     <ZoomIn className="w-4 h-4 text-slate-500" />
-                    <span>ดูรูป</span>
+                    <span>ดูรูปภาพขยายใหญ่</span>
                   </button>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -3971,16 +3815,6 @@ export default function DashboardPage() {
             </div>
           </div>
         </div>
-      )}
-
-      {/* Instant Cross-Store Match Modal (ระบบเทียบราคาข้ามห้างทันทีในคลิกเดียว) */}
-      {crossStoreMatchItem && (
-        <CrossStoreMatchModal
-          item={crossStoreMatchItem}
-          rawList={rawList}
-          onClose={() => setCrossStoreMatchItem(null)}
-          onPreviewImage={(img) => setPreviewImage(img)}
-        />
       )}
 
       {/* Packaging Format & Store Promo Drilldown Modal (ซอง 7 บ./15 บ. และ แพ็ก 4/5/10 แต่ละห้างเล่นโปรอะไรบ้าง) */}

@@ -7,7 +7,6 @@ import {
   Calendar,
   Tag,
   History,
-  Swords,
   ChevronRight,
   Repeat,
 } from 'lucide-react';
@@ -22,7 +21,6 @@ interface FrequencyStatsViewProps {
   frequencyAnalytics: FrequencyAnalyticsResult;
   filteredList: any[];
   onSelectProduct: (item: any) => void;
-  onCrossStoreCompare: (item: any) => void;
   onPreviewImage: (img: { url: string; title: string; store: string }) => void;
 }
 
@@ -62,7 +60,6 @@ export default function FrequencyStatsView({
   frequencyAnalytics,
   filteredList,
   onSelectProduct,
-  onCrossStoreCompare,
   onPreviewImage,
 }: FrequencyStatsViewProps) {
   const [drilldown, setDrilldown] = useState<DrilldownTarget | null>(null);
@@ -421,7 +418,7 @@ export default function FrequencyStatsView({
               10 อันดับสินค้าที่จัดโปรโมชั่นซ้ำบ่อยที่สุด
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              คลิกที่สินค้าใดก็ได้ เพื่อดูประวัติการจัดโปรทุกรอบและเปรียบเทียบราคาแต่ละห้าง
+              คลิกที่สินค้าใดก็ได้ เพื่อดูประวัติการจัดโปรทุกรอบของสินค้านั้น
             </p>
           </div>
         </div>
@@ -654,17 +651,6 @@ export default function FrequencyStatsView({
                         >
                           <History className="w-3 h-3 text-amber-600" />
                           <span>ประวัติ</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDrilldown(null);
-                            onCrossStoreCompare(item);
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0f2b5c] hover:bg-blue-950 text-[11px] font-semibold text-white cursor-pointer"
-                        >
-                          <Swords className="w-3 h-3 text-amber-300" />
-                          <span>เทียบห้าง</span>
                         </button>
                       </div>
                     </div>

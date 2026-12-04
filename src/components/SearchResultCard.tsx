@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import {
-  ArrowLeftRight,
   Calendar,
   History,
   Image as ImageIcon,
@@ -20,7 +19,6 @@ export interface SearchResultCardProps {
   query: string;
   onPreviewImage: (url: string, title: string) => void;
   onShowPriceHistory: (item: SearchableProduct) => void;
-  onCompareCrossStore: (item: SearchableProduct) => void;
 }
 
 /**
@@ -111,7 +109,6 @@ export default function SearchResultCard({
   query,
   onPreviewImage,
   onShowPriceHistory,
-  onCompareCrossStore,
 }: SearchResultCardProps) {
   const [failedThumbUrl, setFailedThumbUrl] = useState<string | null>(null);
 
@@ -291,26 +288,15 @@ export default function SearchResultCard({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => onShowPriceHistory(item)}
-              className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 hover:border-slate-300 text-slate-700 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-              title="ดูประวัติราคา"
-            >
-              <History className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-              <span>ประวัติราคา</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onCompareCrossStore(item)}
-              className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-[#0f2b5c]/8 hover:bg-[#0f2b5c] text-[#0f2b5c] hover:text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-              title="เทียบราคากับห้างอื่น"
-            >
-              <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
-              <span>เทียบห้างอื่น</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => onShowPriceHistory(item)}
+            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 hover:border-slate-300 text-slate-700 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            title="ดูประวัติราคา"
+          >
+            <History className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <span>ประวัติราคา</span>
+          </button>
         </div>
       </article>
     );
@@ -363,8 +349,8 @@ export default function SearchResultCard({
           </div>
         </div>
 
-        {/* Right: Price & Actions Column */}
-        <div className="flex flex-col sm:flex-row md:flex-col items-stretch sm:items-center md:items-end justify-between gap-2.5 pt-3 md:pt-0 border-t md:border-t-0 md:border-l border-slate-100 md:pl-4 shrink-0 md:min-w-[216px]">
+        {/* Right: Price & Action Column */}
+        <div className="flex flex-col sm:flex-row md:flex-col items-stretch sm:items-center md:items-end justify-between gap-2.5 pt-3 md:pt-0 border-t md:border-t-0 md:border-l border-slate-100 md:pl-4 shrink-0 md:min-w-[168px]">
           {/* Price Block */}
           <div className="flex items-baseline sm:flex-col sm:items-start md:items-end justify-between gap-1">
             <div className="flex items-center gap-1.5 flex-wrap md:justify-end">
@@ -390,26 +376,16 @@ export default function SearchResultCard({
             )}
           </div>
 
-          {/* Action Buttons */}
-          <div className="flex items-center gap-1.5">
+          {/* Action Button */}
+          <div className="flex items-center">
             <button
               type="button"
               onClick={() => onShowPriceHistory(item)}
-              className="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 hover:border-slate-300 text-slate-700 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 hover:border-slate-300 text-slate-700 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
               title="ดูประวัติราคา"
             >
               <History className="w-3.5 h-3.5 text-slate-500 shrink-0" />
               <span>ประวัติราคา</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onCompareCrossStore(item)}
-              className="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0f2b5c]/8 hover:bg-[#0f2b5c] text-[#0f2b5c] hover:text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-              title="เทียบราคากับห้างอื่น"
-            >
-              <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
-              <span>เทียบห้างอื่น</span>
             </button>
           </div>
         </div>

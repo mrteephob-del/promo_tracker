@@ -202,23 +202,6 @@ describe('Categories and Sheet Mapping', () => {
     expect(getPromoStatus('', ref)).toBe('active');
   });
 
-  it('builds cross-store price comparisons correctly', async () => {
-    const { buildCrossStoreComparisons } = await import('../src/lib/calc');
-    const sampleItems = [
-      { store: 'CJ More', brand: 'มาม่า', itemName: 'ต้มยำกุ้ง', proPrice: '6.00', packSize: 1 },
-      { store: 'Mini BigC', brand: 'มาม่า', itemName: 'ต้มยำกุ้ง 60 กรัม', proPrice: '6.50', packSize: 1 },
-      { store: "Lotus's", brand: 'มาม่า', itemName: 'ต้มยำกุ้ง แพ็ค 10', proPrice: '62.00', packSize: 10 },
-      { store: 'CJ More', brand: 'เนสกาแฟ', itemName: 'กาแฟซองเดียว', proPrice: '5.00', packSize: 1 },
-    ];
-
-    const comparisons = buildCrossStoreComparisons(sampleItems);
-    expect(comparisons.length).toBe(1);
-    expect(comparisons[0].brand).toBe('มาม่า');
-    expect(comparisons[0].storeCount).toBe(3);
-    expect(comparisons[0].minPrice).toBe(6.00);
-    expect(comparisons[0].cheapestStores).toContain('CJ More');
-  });
-
   it('extracts promotion month and builds detailed monthly stats', async () => {
     const { extractPromoMonth, buildMonthlyStats } = await import('../src/lib/calc');
 

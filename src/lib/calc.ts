@@ -429,7 +429,7 @@ export function buildMonthlyStats(items: any[]): MonthlyStatsItem[] {
 }
 
 /**
- * สกัดชื่อสินค้าหลักเพื่อใช้เทียบราคาข้ามห้าง (Cross-Store SKU Matching)
+ * สกัดชื่อสินค้าหลักเพื่อการจัดกลุ่ม SKU (Core SKU Name Normalization)
  */
 export function cleanCoreProductName(brand: string, itemName: string): string {
   let name = (itemName || '').trim();
@@ -443,97 +443,6 @@ export function cleanCoreProductName(brand: string, itemName: string): string {
   return (brand.trim() + ' ' + name).trim();
 }
 
-/**
- * โครงสร้างข้อมูลการเปรียบเทียบราคาข้ามห้าง
- */
-export interface CrossStoreComparisonItem {
-  brand: string;
-  name: string;
-  category: string;
-  storeCount: number;
-  stores: Record<
-    string,
-    {
-      unitPrice: number;
-      proPrice: string;
-      retailPrice: string;
-      packSize: number | string;
-      period: string;
-      imageUrl?: string;
-    }
-  >;
-  minPrice: number;
-  maxPrice: number;
-  diff: number;
-  diffPercent: number;
-  cheapestStores: string[];
-}
-
-/**
- * สร้างรายการเปรียบเทียบราคาข้ามห้างสำหรับสินค้ารุ่นเดียวกัน
- */
-export function buildCrossStoreComparisons(items: any[]): CrossStoreComparisonItem[] {
-  const map: Record<string, any> = {};
-
-  items.forEach((r) => {
-    const p = parseFloat(r.proPrice) || 0;
-    const s = parseInt(String(r.packSize), 10) || 1;
-    if (p <= 0 || s <= 0) return;
-    const unit = p / s;
-    if (unit < 0.5 || unit > 300) return;
-
-    const core = cleanCoreProductName(r.brand, r.itemName);
-    if (!map[core]) {
-      map[core] = {
-        brand: r.brand,
-        name: core,
-        category: r.subCategory || r.category || 'อื่นๆ',
-        stores: {},
-        imageUrl: r.imageUrl,
-      };
-    }
-
-    if (!map[core].stores[r.store] || unit < map[core].stores[r.store].unitPrice) {
-      map[core].stores[r.store] = {
-        unitPrice: Number(unit.toFixed(2)),
-        proPrice: r.proPrice,
-        retailPrice: r.retailPrice,
-        packSize: r.packSize,
-        period: r.period,
-        imageUrl: r.imageUrl || map[core].imageUrl,
-      };
-      if (r.imageUrl) map[core].imageUrl = r.imageUrl;
-    }
-  });
-
-  const result: CrossStoreComparisonItem[] = [];
-  for (const item of Object.values(map)) {
-    const storeKeys = Object.keys(item.stores);
-    if (storeKeys.length >= 2) {
-      const prices = storeKeys.map((s) => item.stores[s].unitPrice);
-      const minPrice = Math.min(...prices);
-      const maxPrice = Math.max(...prices);
-      const diff = Number((maxPrice - minPrice).toFixed(2));
-      const diffPercent = maxPrice > 0 ? Number(((diff / maxPrice) * 100).toFixed(1)) : 0;
-      const cheapestStores = storeKeys.filter((s) => item.stores[s].unitPrice === minPrice);
-
-      result.push({
-        brand: item.brand,
-        name: item.name,
-        category: item.category,
-        storeCount: storeKeys.length,
-        stores: item.stores,
-        minPrice,
-        maxPrice,
-        diff,
-        diffPercent,
-        cheapestStores,
-      });
-    }
-  }
-
-  return result.sort((a, b) => b.diff - a.diff);
-}
 export function classifyNoodleSubCategory(
   brand: string,
   itemName: string,

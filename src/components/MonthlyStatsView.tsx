@@ -7,7 +7,6 @@ import {
   Calendar,
   Tag,
   History,
-  Swords,
   Crown,
 } from 'lucide-react';
 import StoreLogo from '@/components/StoreLogo';
@@ -27,7 +26,6 @@ interface MonthlyStatsViewProps {
   selectedMonth: number | null;
   setSelectedMonth: (month: number | null) => void;
   onSelectProduct: (item: any) => void;
-  onCrossStoreCompare: (item: any) => void;
   onPreviewImage: (img: { url: string; title: string; store: string }) => void;
 }
 
@@ -123,7 +121,6 @@ export default function MonthlyStatsView({
   selectedMonth,
   setSelectedMonth,
   onSelectProduct,
-  onCrossStoreCompare,
   onPreviewImage,
 }: MonthlyStatsViewProps) {
   const [monthStoreFilter, setMonthStoreFilter] = useState<'all' | StoreKey>('all');
@@ -150,7 +147,7 @@ export default function MonthlyStatsView({
     });
   }, [months12]);
 
-  // ข้อมูลตารางเทียบห้าง × 12 เดือน (Store × 12-Month Matrix)
+  // ข้อมูลตารางจำนวนดีลรายห้าง × 12 เดือน (Store × 12-Month Matrix)
   const storeMatrixRows = useMemo(() => {
     return STORE_META.map((meta) => {
       const perMonth = monthlyStoreBreakdown.map((entry) => entry.counts[meta.key]);
@@ -608,14 +605,6 @@ export default function MonthlyStatsView({
                         <History className="w-3 h-3 text-amber-600" />
                         <span>ประวัติ</span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => onCrossStoreCompare(item)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0f2b5c] hover:bg-blue-950 text-[11px] font-semibold text-white cursor-pointer"
-                      >
-                        <Swords className="w-3 h-3 text-amber-300" />
-                        <span>เทียบห้าง</span>
-                      </button>
                     </div>
                   </div>
                 </div>
@@ -625,12 +614,12 @@ export default function MonthlyStatsView({
         </div>
       )}
 
-      {/* TIER 4: ตารางเทียบห้าง × 12 เดือน (Store × 12-Month Matrix) */}
+      {/* TIER 4: ตารางจำนวนดีลรายห้าง × 12 เดือน (Store × 12-Month Matrix) */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
         <div className="p-5 sm:p-6 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-sm sm:text-base font-bold text-slate-900">
-              ตารางเทียบห้าง × 12 เดือน
+              ตารางจำนวนดีลรายห้าง × 12 เดือน
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
               สีเข้มแสดงช่วงเดือนที่แต่ละห้างจัดโปรโมชั่นหนาแน่น · คลิกที่ตัวเลขในช่องเพื่อดูสินค้าของห้างและเดือนนั้นทันที

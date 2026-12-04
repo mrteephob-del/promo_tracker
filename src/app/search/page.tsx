@@ -4,7 +4,6 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Header from '@/components/Header';
 import StoreLogo from '@/components/StoreLogo';
 import SearchResultCard from '@/components/SearchResultCard';
-import CrossStoreMatchModal from '@/components/CrossStoreMatchModal';
 import PriceHistoryCard from '@/components/PriceHistoryCard';
 import { getCachedHistoryRows } from '@/lib/client-api';
 import { fetchRecentSheetRows } from '@/lib/sheets';
@@ -28,7 +27,6 @@ import {
   RefreshCw,
   Download,
   Store,
-  Swords,
   ZoomIn,
   Image as ImageIcon,
   LayoutGrid,
@@ -84,7 +82,6 @@ export default function ProductSearchPage() {
 
   // Modals
   const [selectedProductModal, setSelectedProductModal] = useState<SearchableProduct | null>(null);
-  const [crossStoreMatchItem, setCrossStoreMatchItem] = useState<SearchableProduct | null>(null);
   const [previewImage, setPreviewImage] = useState<{
     url: string;
     title: string;
@@ -154,13 +151,12 @@ export default function ProductSearchPage() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (previewImage) setPreviewImage(null);
-        else if (crossStoreMatchItem) setCrossStoreMatchItem(null);
         else if (selectedProductModal) setSelectedProductModal(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [previewImage, crossStoreMatchItem, selectedProductModal]);
+  }, [previewImage, selectedProductModal]);
 
   // Build unified enriched product list
   const allProducts: SearchableProduct[] = useMemo(() => {
@@ -712,7 +708,6 @@ export default function ProductSearchPage() {
                     setPreviewImage({ url, title, store: item.store })
                   }
                   onShowPriceHistory={(product) => setSelectedProductModal(product)}
-                  onCompareCrossStore={(product) => setCrossStoreMatchItem(product)}
                 />
               ))}
             </div>
@@ -729,7 +724,6 @@ export default function ProductSearchPage() {
                     setPreviewImage({ url, title, store: item.store })
                   }
                   onShowPriceHistory={(product) => setSelectedProductModal(product)}
-                  onCompareCrossStore={(product) => setCrossStoreMatchItem(product)}
                 />
               ))}
             </div>
@@ -893,34 +887,9 @@ export default function ProductSearchPage() {
 
               {/* Price History Chart */}
               <PriceHistoryCard item={selectedProductModal} allItems={allProducts} />
-
-              <div className="pt-1 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const it = selectedProductModal;
-                    setSelectedProductModal(null);
-                    setCrossStoreMatchItem(it);
-                  }}
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-[#0f2b5c] hover:bg-[#163a75] text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                >
-                  <Swords className="w-4 h-4" />
-                  <span>เทียบราคาห้างอื่น</span>
-                </button>
-              </div>
             </div>
           </div>
         </div>
-      )}
-
-      {/* CROSS-STORE MATCH MODAL */}
-      {crossStoreMatchItem && (
-        <CrossStoreMatchModal
-          item={crossStoreMatchItem}
-          rawList={allProducts}
-          onClose={() => setCrossStoreMatchItem(null)}
-          onPreviewImage={(img) => setPreviewImage(img)}
-        />
       )}
 
       {/* IMAGE PREVIEW LIGHTBOX MODAL */}
