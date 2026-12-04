@@ -2841,7 +2841,7 @@ export default function DashboardPage() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Card: Store Comparison */}
               <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-                <h3 className="text-sm font-bold text-slate-900">เปรียบเทียบแต่ละห้าง</h3>
+                <h3 className="text-sm font-bold text-slate-900">สัดส่วนโปรโมชั่นแต่ละห้าง</h3>
                 <p className="text-xs text-slate-400 mt-0.5 mb-5">
                   จำนวนโปรโมชั่นและสัดส่วนของแต่ละร้านค้า
                 </p>
