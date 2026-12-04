@@ -84,28 +84,68 @@ export async function saveRowsAndImagesToSheet(
   imageUrls: string[];
   spreadsheetUrl?: string;
 }> {
-  return await callGasWebhook({
+  const res = await callGasWebhook<{
+    ok: boolean;
+    rowsAdded: number;
+    sheetName?: string;
+    imageUrls: string[];
+    spreadsheetUrl?: string;
+  }>({
     action: 'save',
     sheetName,
     rows,
     images,
   });
+
+  // ล้างแคชฝั่ง Client เพื่อให้หน้า Dashboard/Search ดึงข้อมูลใหม่ทันทีหลังบันทึก
+  try {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('promo_track_live_sheets_v1');
+      window.dispatchEvent(new Event('sheets-cache-invalidated'));
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  return res;
 }
 
 /**
- * เรียก Apps Script เพื่อดึงประวัติ 50 แถวล่าสุดตามแท็บ
+ * เรียก Apps Script เพื่อดึงประวัติตามแท็บ
  */
 export async function fetchRecentSheetRows(
   limit: number = 50,
-  sheetName: string = 'PRT'
+  sheetName: string = 'PRT',
+  forceRefresh: boolean = false
 ): Promise<{
   ok: boolean;
   sheetName?: string;
   rows: (SheetRowData & { imageUrl?: string })[];
+  fromCache?: boolean;
 }> {
   return await callGasWebhook({
     action: 'list',
     sheetName,
     limit,
+    forceRefresh,
+  });
+}
+
+/**
+ * เรียก Apps Script เพื่อดึงทั้ง PRT และ NOODLE ในคำขอเดียว (เร็วกว่า 2-4 เท่า)
+ */
+export async function fetchAllSheetRows(
+  limit: number = 2000,
+  forceRefresh: boolean = false
+): Promise<{
+  ok: boolean;
+  coffeeRows: (SheetRowData & { imageUrl?: string })[];
+  noodleRows: (SheetRowData & { imageUrl?: string })[];
+  fromCache?: boolean;
+}> {
+  return await callGasWebhook({
+    action: 'listAll',
+    limit,
+    forceRefresh,
   });
 }

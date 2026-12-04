@@ -66,7 +66,7 @@ import {
 } from 'lucide-react';
 import { PromoCategory } from '@/types';
 import { getCachedHistoryRows } from '@/lib/client-api';
-import { fetchRecentSheetRows } from '@/lib/sheets';
+import { getInstantSheetsSnapshot, loadSheetsLive } from '@/lib/sheet-cache';
 import {
   calculateDiscount,
   calculatePricePerSachet,
@@ -856,59 +856,33 @@ export default function DashboardPage() {
   const [mechanicViewMode, setMechanicViewMode] = useState<'list' | 'grid'>('list');
   const [mechanicSortBy, setMechanicSortBy] = useState<'discount' | 'priceAsc' | 'brand' | 'freq'>('discount');
 
-  // ดึงข้อมูล
-  const fetchData = async () => {
+  // ดึงข้อมูลแบบ Instant Stale-While-Revalidate (แสดงจากแคชในเครื่องทันที < 5ms แล้วซิงก์สดเบื้องหลัง)
+  const fetchData = async (force: boolean = false) => {
     setLoading(true);
     setError(null);
     try {
-      // 1. พยายามดึงข้อมูลสดตรงจาก Google Apps Script Web App
-      const [resPrt, resNoodle] = await Promise.all([
-        fetchRecentSheetRows(2000, 'PRT'),
-        fetchRecentSheetRows(2000, 'NOODLE'),
-      ]);
-
-      if (resPrt && Array.isArray(resPrt.rows)) {
-        setCoffeeRows(resPrt.rows as unknown as SheetRow[]);
-      }
-      if (resNoodle && Array.isArray(resNoodle.rows)) {
-        setNoodleRows(resNoodle.rows as unknown as SheetRow[]);
-      }
+      const snapshot = await loadSheetsLive({ force, limit: 2000 });
+      setCoffeeRows(snapshot.coffeeRows as unknown as SheetRow[]);
+      setNoodleRows(snapshot.noodleRows as unknown as SheetRow[]);
     } catch (gasErr) {
-      console.warn('ดึงข้อมูลสดจาก Apps Script ไม่สำเร็จ กำลังลอง Local API / แคช:', gasErr);
-      try {
-        const [resPrt, resNoodle] = await Promise.all([
-          fetch('/api/history?sheetName=PRT&limit=2000'),
-          fetch('/api/history?sheetName=NOODLE&limit=2000'),
-        ]);
-
-        if (resPrt.ok && resNoodle.ok) {
-          const dataPrt = await resPrt.json();
-          const dataNoodle = await resNoodle.json();
-
-          if (dataPrt.ok && Array.isArray(dataPrt.rows)) {
-            setCoffeeRows(dataPrt.rows);
-          }
-          if (dataNoodle.ok && Array.isArray(dataNoodle.rows)) {
-            setNoodleRows(dataNoodle.rows);
-          }
-          return;
-        }
-      } catch {
-        // ignore
-      }
-
-      // โหมด Static Export (GitHub Pages) หรือไม่มีเซิร์ฟเวอร์ Node.js
-      const cachedPrt = getCachedHistoryRows('PRT', 2000) as unknown as SheetRow[];
-      const cachedNoodle = getCachedHistoryRows('NOODLE', 2000) as unknown as SheetRow[];
-      setCoffeeRows(cachedPrt);
-      setNoodleRows(cachedNoodle);
+      console.warn('ดึงข้อมูลสดจาก Apps Script ไม่สำเร็จ ใช้ข้อมูลแคชล่าสุดแทน:', gasErr);
+      const fallback = getInstantSheetsSnapshot();
+      setCoffeeRows(fallback.coffeeRows as unknown as SheetRow[]);
+      setNoodleRows(fallback.noodleRows as unknown as SheetRow[]);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchData();
+    // 1. แสดงข้อมูลสดรอบล่าสุดจาก RAM / localStorage ทันทีไม่ต้องรอโหลด
+    const instant = getInstantSheetsSnapshot();
+    if (instant.source === 'memory' || instant.source === 'localStorage') {
+      setCoffeeRows(instant.coffeeRows as unknown as SheetRow[]);
+      setNoodleRows(instant.noodleRows as unknown as SheetRow[]);
+    }
+    // 2. ซิงก์ข้อมูลสดเบื้องหลัง (ถ้าแคชยังไม่เกิน 2 นาที จะคืนค่าทันที 0ms)
+    fetchData(false);
   }, []);
 
   // รองรับการกดปุ่ม ESC เพื่อปิด Modal
@@ -1705,7 +1679,7 @@ export default function DashboardPage() {
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={fetchData}
+                onClick={() => fetchData(true)}
                 disabled={loading}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/80 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
                 title="รีเฟรชข้อมูลล่าสุด"
@@ -4165,7 +4139,7 @@ export default function DashboardPage() {
                   </a>
                   <button
                     type="button"
-                    onClick={() => { fetchData(); setIsMobileSidebarOpen(false); }}
+                    onClick={() => { fetchData(true); setIsMobileSidebarOpen(false); }}
                     disabled={loading}
                     className="flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl"
                   >

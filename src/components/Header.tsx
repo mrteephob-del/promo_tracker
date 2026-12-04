@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { PlusCircle, LayoutDashboard, Settings, Search } from 'lucide-react';
 import ApiKeyModal from '@/components/ApiKeyModal';
+import { prefetchSheetsLive } from '@/lib/sheet-cache';
 
 export default function Header() {
   const pathname = usePathname();
@@ -80,6 +81,16 @@ export default function Header() {
                 <Link
                   key={item.href}
                   href={item.href}
+                  onMouseEnter={() => {
+                    if (item.href === '/search' || item.href === '/dashboard') {
+                      prefetchSheetsLive();
+                    }
+                  }}
+                  onFocus={() => {
+                    if (item.href === '/search' || item.href === '/dashboard') {
+                      prefetchSheetsLive();
+                    }
+                  }}
                   className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
                     isActive
                       ? 'bg-sky-600 text-white shadow-sm border-b-2 border-sky-200 font-bold'

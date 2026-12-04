@@ -173,7 +173,7 @@ export interface SheetRowData {
  */
 export interface GasPayload {
   secret: string;
-  action: 'checkDuplicates' | 'save' | 'list';
+  action: 'checkDuplicates' | 'save' | 'list' | 'listAll';
   sheetName?: string; // PRT หรือ NOODLE
   category?: PromoCategory;
   rows?: SheetRowData[];
@@ -184,4 +184,5 @@ export interface GasPayload {
     filename?: string;
   }[];
   limit?: number;
+  forceRefresh?: boolean;
 }

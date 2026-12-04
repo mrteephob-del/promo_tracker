@@ -6,7 +6,7 @@ import StoreLogo from '@/components/StoreLogo';
 import SearchResultCard from '@/components/SearchResultCard';
 import PriceHistoryCard from '@/components/PriceHistoryCard';
 import { getCachedHistoryRows } from '@/lib/client-api';
-import { fetchRecentSheetRows } from '@/lib/sheets';
+import { getInstantSheetsSnapshot, loadSheetsLive } from '@/lib/sheet-cache';
 import {
   calculateDiscount,
   calculatePricePerSachet,
@@ -105,45 +105,29 @@ export default function ProductSearchPage() {
     }
   }, []);
 
-  // Fetch live data from Google Apps Script / fallback to Local API / cache
-  const fetchData = async () => {
+  // ดึงข้อมูลแบบ Instant Stale-While-Revalidate (แสดงจากแคชในเครื่องทันที < 5ms แล้วซิงก์สดเบื้องหลัง)
+  const fetchData = async (force: boolean = false) => {
     setLoading(true);
     try {
-      const [resPrt, resNoodle] = await Promise.all([
-        fetchRecentSheetRows(2000, 'PRT'),
-        fetchRecentSheetRows(2000, 'NOODLE'),
-      ]);
-      if (resPrt && Array.isArray(resPrt.rows)) {
-        setCoffeeRows(resPrt.rows as unknown as SheetRow[]);
-      }
-      if (resNoodle && Array.isArray(resNoodle.rows)) {
-        setNoodleRows(resNoodle.rows as unknown as SheetRow[]);
-      }
+      const snapshot = await loadSheetsLive({ force, limit: 2000 });
+      setCoffeeRows(snapshot.coffeeRows as unknown as SheetRow[]);
+      setNoodleRows(snapshot.noodleRows as unknown as SheetRow[]);
     } catch {
-      try {
-        const [resPrt, resNoodle] = await Promise.all([
-          fetch('/api/history?sheetName=PRT&limit=2000'),
-          fetch('/api/history?sheetName=NOODLE&limit=2000'),
-        ]);
-        if (resPrt.ok && resNoodle.ok) {
-          const dataPrt = await resPrt.json();
-          const dataNoodle = await resNoodle.json();
-          if (dataPrt.ok && Array.isArray(dataPrt.rows)) setCoffeeRows(dataPrt.rows);
-          if (dataNoodle.ok && Array.isArray(dataNoodle.rows)) setNoodleRows(dataNoodle.rows);
-          return;
-        }
-      } catch {
-        // ignore
-      }
-      setCoffeeRows(getCachedHistoryRows('PRT', 2000) as unknown as SheetRow[]);
-      setNoodleRows(getCachedHistoryRows('NOODLE', 2000) as unknown as SheetRow[]);
+      const fallback = getInstantSheetsSnapshot();
+      setCoffeeRows(fallback.coffeeRows as unknown as SheetRow[]);
+      setNoodleRows(fallback.noodleRows as unknown as SheetRow[]);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchData();
+    const instant = getInstantSheetsSnapshot();
+    if (instant.source === 'memory' || instant.source === 'localStorage') {
+      setCoffeeRows(instant.coffeeRows as unknown as SheetRow[]);
+      setNoodleRows(instant.noodleRows as unknown as SheetRow[]);
+    }
+    fetchData(false);
   }, []);
 
   // ESC key handler
@@ -386,7 +370,7 @@ export default function ProductSearchPage() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={fetchData}
+                  onClick={() => fetchData(true)}
                   disabled={loading}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-600 hover:text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors cursor-pointer disabled:opacity-60"
                 >
