@@ -840,6 +840,8 @@ export default function DashboardPage() {
 
   // Modal ดูรายละเอียดสินค้าและโปรโมชั่น (Product Detail Modal)
   const [selectedProductModal, setSelectedProductModal] = useState<any | null>(null);
+  // Hover state สำหรับ Pie Chart สัดส่วนโปรโมชั่นแต่ละห้าง
+  const [hoveredStoreSlice, setHoveredStoreSlice] = useState<string | null>(null);
   // Modal เจาะลึกโปรแต่ละห้างตามระดับราคา (ซอง 7 บ., 15 บ.) และขนาดแพ็ก (แพ็ก 4, 5, 10)
   const [packagingDrilldown, setPackagingDrilldown] = useState<{
     format: PackagingFormat;
@@ -2745,42 +2747,260 @@ export default function DashboardPage() {
 
             {/* TIER 3: Store Comparison & Promotion Mechanics (Clean Minimalist Cards) */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Card: Store Comparison */}
-              <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-                <h3 className="text-sm font-bold text-slate-900">สัดส่วนโปรโมชั่นแต่ละห้าง</h3>
-                <p className="text-xs text-slate-400 mt-0.5 mb-5">
-                  จำนวนโปรโมชั่นและสัดส่วนของแต่ละร้านค้า
-                </p>
+              {/* Card: Store Share Pie Chart */}
+              <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-slate-900">สัดส่วนโปรโมชั่นแต่ละห้าง</h3>
+                    <span className="text-[11px] font-medium text-slate-400">
+                      คลิกเพื่อกรองตามห้าง
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-400 mt-0.5 mb-5">
+                    จำนวนโปรโมชั่นและสัดส่วนของแต่ละร้านค้า (Pie Chart)
+                  </p>
 
-                <div className="space-y-4">
-                  {storeComparison.map((s, idx) => {
-                    const storeBarColor =
-                      s.store.includes('CJ') ? 'bg-orange-500' :
-                      s.store.includes('BigC') ? 'bg-emerald-600' :
-                      s.store.includes('Lotus') ? 'bg-sky-500' : 'bg-slate-600';
-                    const sharePct = Number(((s.count / (rawList.length || 1)) * 100).toFixed(1));
+                  {(() => {
+                    const totalStoreDeals = storeComparison.reduce((sum, s) => sum + s.count, 0) || 1;
+                    const getStorePieColor = (name: string) => {
+                      const lower = (name || '').toLowerCase();
+                      if (lower.includes('cj')) return '#f97316';
+                      if (lower.includes('bigc') || lower.includes('บิ๊กซี')) return '#059669';
+                      if (lower.includes('lotus') || lower.includes('โลตัส')) return '#0ea5e9';
+                      if (lower.includes('top') || lower.includes('ท็อป')) return '#e11d48';
+                      return '#64748b';
+                    };
+
+                    const cx = 110;
+                    const cy = 110;
+                    const r = 90;
+                    let cumulativeAngle = -Math.PI / 2;
+
+                    const slices = storeComparison
+                      .filter((s) => s.count > 0)
+                      .map((s) => {
+                        const fraction = s.count / totalStoreDeals;
+                        const sharePct = Number((fraction * 100).toFixed(1));
+                        const angle = fraction * Math.PI * 2;
+                        const startAngle = cumulativeAngle;
+                        const endAngle = cumulativeAngle + angle;
+                        const midAngle = startAngle + angle / 2;
+                        cumulativeAngle = endAngle;
+
+                        const x1 = cx + r * Math.cos(startAngle);
+                        const y1 = cy + r * Math.sin(startAngle);
+                        const x2 = cx + r * Math.cos(endAngle);
+                        const y2 = cy + r * Math.sin(endAngle);
+                        const largeArcFlag = angle > Math.PI ? 1 : 0;
+
+                        const pathData = `M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArcFlag} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
+                        const labelX = cx + r * 0.62 * Math.cos(midAngle);
+                        const labelY = cy + r * 0.62 * Math.sin(midAngle);
+                        const popX = 5 * Math.cos(midAngle);
+                        const popY = 5 * Math.sin(midAngle);
+
+                        return {
+                          ...s,
+                          color: getStorePieColor(s.store),
+                          sharePct,
+                          pathData,
+                          labelX,
+                          labelY,
+                          popX,
+                          popY,
+                        };
+                      });
+
+                    if (slices.length === 0) {
+                      return (
+                        <div className="py-10 text-center text-xs text-slate-400">
+                          ยังไม่มีข้อมูลโปรโมชั่นแต่ละห้าง
+                        </div>
+                      );
+                    }
 
                     return (
-                      <div key={idx} className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-slate-800">{s.store}</span>
-                          <div className="flex items-center gap-3">
-                            <span className="font-bold text-slate-900">{s.count} ดีล</span>
-                            <span className="text-slate-500 font-semibold min-w-[46px] text-right">
-                              {sharePct}%
-                            </span>
-                          </div>
+                      <div className="flex flex-col sm:flex-row items-center gap-6">
+                        {/* Interactive SVG Pie Chart */}
+                        <div className="w-44 h-44 sm:w-48 sm:h-48 shrink-0">
+                          <svg
+                            viewBox="0 0 220 220"
+                            className="w-full h-full overflow-visible"
+                            role="img"
+                            aria-label="กราฟวงกลมสัดส่วนโปรโมชั่นแต่ละห้าง"
+                          >
+                            {slices.length === 1 ? (
+                              <g
+                                className="cursor-pointer"
+                                onClick={() =>
+                                  setSelectedStore(
+                                    selectedStore === slices[0].store ? 'all' : slices[0].store
+                                  )
+                                }
+                              >
+                                <circle
+                                  cx={cx}
+                                  cy={cy}
+                                  r={r}
+                                  fill={slices[0].color}
+                                  stroke="#ffffff"
+                                  strokeWidth="2.5"
+                                />
+                                <text
+                                  x={cx}
+                                  y={cy + 4}
+                                  textAnchor="middle"
+                                  fill="#ffffff"
+                                  fontSize="13"
+                                  fontWeight="800"
+                                >
+                                  100%
+                                </text>
+                              </g>
+                            ) : (
+                              slices.map((sl) => {
+                                const isActive =
+                                  hoveredStoreSlice === sl.store ||
+                                  (selectedStore !== 'all' && selectedStore === sl.store);
+                                const isDimmed =
+                                  (hoveredStoreSlice !== null && hoveredStoreSlice !== sl.store) ||
+                                  (hoveredStoreSlice === null &&
+                                    selectedStore !== 'all' &&
+                                    selectedStore !== sl.store);
+
+                                return (
+                                  <g
+                                    key={sl.store}
+                                    transform={
+                                      isActive
+                                        ? `translate(${sl.popX.toFixed(2)}, ${sl.popY.toFixed(2)})`
+                                        : 'translate(0, 0)'
+                                    }
+                                    style={{
+                                      opacity: isDimmed ? 0.42 : 1,
+                                      transition: 'transform 180ms ease-out, opacity 180ms ease-out',
+                                    }}
+                                    className="cursor-pointer"
+                                    onMouseEnter={() => setHoveredStoreSlice(sl.store)}
+                                    onMouseLeave={() => setHoveredStoreSlice(null)}
+                                    onClick={() =>
+                                      setSelectedStore(
+                                        selectedStore === sl.store ? 'all' : sl.store
+                                      )
+                                    }
+                                  >
+                                    <path
+                                      d={sl.pathData}
+                                      fill={sl.color}
+                                      stroke="#ffffff"
+                                      strokeWidth="2.5"
+                                      strokeLinejoin="round"
+                                    >
+                                      <title>{`${sl.store}: ${sl.count} ดีล (${sl.sharePct}%)`}</title>
+                                    </path>
+                                    {sl.sharePct >= 8 && (
+                                      <text
+                                        x={sl.labelX}
+                                        y={sl.labelY + 4}
+                                        textAnchor="middle"
+                                        fill="#ffffff"
+                                        fontSize="11.5"
+                                        fontWeight="800"
+                                        className="pointer-events-none select-none"
+                                      >
+                                        {sl.sharePct}%
+                                      </text>
+                                    )}
+                                  </g>
+                                );
+                              })
+                            )}
+                          </svg>
                         </div>
 
-                        <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                          <div
-                            className={`h-full ${storeBarColor} rounded-full transition-all duration-700`}
-                            style={{ width: `${s.percentOfMax}%` }}
-                          />
+                        {/* Interactive Store Legend */}
+                        <div className="flex-1 w-full space-y-2">
+                          {slices.map((sl) => {
+                            const isSelected = selectedStore === sl.store;
+                            const isHovered = hoveredStoreSlice === sl.store;
+
+                            return (
+                              <button
+                                key={sl.store}
+                                type="button"
+                                onMouseEnter={() => setHoveredStoreSlice(sl.store)}
+                                onMouseLeave={() => setHoveredStoreSlice(null)}
+                                onClick={() =>
+                                  setSelectedStore(isSelected ? 'all' : sl.store)
+                                }
+                                className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left transition-all cursor-pointer ${
+                                  isSelected
+                                    ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                                    : isHovered
+                                    ? 'bg-slate-50 border-slate-300 text-slate-900'
+                                    : 'bg-white border-slate-100 hover:bg-slate-50 text-slate-800'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <span
+                                    className="w-3 h-3 rounded-full shrink-0"
+                                    style={{ backgroundColor: sl.color }}
+                                  />
+                                  <StoreLogo store={sl.store} className="w-4 h-4 shrink-0" />
+                                  <span className="text-xs font-semibold truncate">
+                                    {sl.store}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0 text-xs">
+                                  <span
+                                    className={`font-bold ${
+                                      isSelected ? 'text-white' : 'text-slate-900'
+                                    }`}
+                                  >
+                                    {sl.count} ดีล
+                                  </span>
+                                  <span
+                                    className={`font-semibold min-w-[44px] text-right px-1.5 py-0.5 rounded-md text-[11px] ${
+                                      isSelected
+                                        ? 'bg-white/15 text-white'
+                                        : 'bg-slate-100 text-slate-600'
+                                    }`}
+                                  >
+                                    {sl.sharePct}%
+                                  </span>
+                                </div>
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
                     );
-                  })}
+                  })()}
+                </div>
+
+                {/* Bottom Summary Footer */}
+                <div className="pt-3 mt-4 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+                  <span>
+                    รวมทั้งหมด{' '}
+                    <strong className="text-slate-700">
+                      {storeComparison.reduce((sum, s) => sum + s.count, 0)} ดีล
+                    </strong>{' '}
+                    ({storeComparison.length} ห้าง)
+                  </span>
+                  {selectedStore !== 'all' ? (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedStore('all')}
+                      className="text-[#0f2b5c] font-semibold hover:underline cursor-pointer"
+                    >
+                      แสดงทุกห้าง
+                    </button>
+                  ) : storeComparison[0] ? (
+                    <span>
+                      สูงสุด:{' '}
+                      <strong className="text-slate-700">{storeComparison[0].store}</strong>
+                    </span>
+                  ) : null}
                 </div>
               </div>
 
