@@ -17,7 +17,8 @@ import {
   Crop,
   CheckCircle2,
   Clock,
-  Layers,
+  Plus,
+  Zap,
 } from 'lucide-react';
 import ApiKeyModal from '@/components/ApiKeyModal';
 import ImageCropModal from '@/components/ImageCropModal';
@@ -25,8 +26,6 @@ import StoreLogo from '@/components/StoreLogo';
 import {
   TRACKED_STORES,
   TRACKED_CHANNELS,
-  TrackedStore,
-  TrackedChannel,
   PromotionItem,
   PromoCategory,
   AiModelMode,
@@ -55,6 +54,7 @@ export default function ImageUploader({ category, onExtracted, onManualEntry }: 
   const [isKeyModalOpen, setIsKeyModalOpen] = useState<boolean>(false);
   const [isCropModalOpen, setIsCropModalOpen] = useState<boolean>(false);
   const [selectedCropIndex, setSelectedCropIndex] = useState<number>(0);
+  const [isDragging, setIsDragging] = useState<boolean>(false);
 
   // Batch Image Queue State: ติดตามสถานะของแต่ละรูปในคิวแบบเรียลไทม์
   const [imageStatuses, setImageStatuses] = useState<Record<number, {
@@ -99,6 +99,13 @@ export default function ImageUploader({ category, onExtracted, onManualEntry }: 
 
   const removeImage = (index: number) => {
     setImages((prev) => prev.filter((_, i) => i !== index));
+    setImageStatuses({});
+  };
+
+  const clearImages = () => {
+    setImages([]);
+    setImageStatuses({});
+    setError(null);
   };
 
   const openCropModal = (index: number) => {
@@ -265,73 +272,401 @@ export default function ImageUploader({ category, onExtracted, onManualEntry }: 
   };
 
   return (
-    <div className="bg-white rounded-3xl border border-blue-200/80 shadow-md p-4 sm:p-6 space-y-6">
-      {/* Title */}
-      <div>
-        <h2 className="text-lg sm:text-xl font-black text-[#0f2b5c] flex items-center gap-2">
-          <Camera className="w-5 h-5 text-sky-700" />
-          <span>อัปโหลดรูปภาพโปรโมชั่นและป้ายราคา (Image Ingestion)</span>
-        </h2>
-        <p className="text-xs sm:text-sm text-slate-500 mt-0.5 font-medium">
-          ถ่ายจากกล้องมือถือหรือเลือกรูปจากคลังภาพ ระบบ AI จะช่วยวิเคราะห์และสกัดข้อมูลอัตโนมัติ
-        </p>
-      </div>
-
-      {/* AI Accuracy Mode Selector */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 bg-sky-50/70 rounded-2xl border border-sky-200">
+    <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-5 sm:p-6 space-y-6">
+      {/* Header Row: Simple Title + Compact AI Model Pill Toggle */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <span className="text-xs font-bold text-[#0f2b5c] flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-sky-600" />
-            <span>ระดับความแม่นยำของ AI (Model Selection):</span>
-          </span>
-          <span className="text-[11px] text-slate-600 block mt-0.5 font-medium">
-            {modelMode === 'pro'
-              ? '🎯 โหมดแม่นยำสูง (Gemini Pro) - วิเคราะห์ภาพละเอียด อ่านป้ายตัวหนังสือเล็ก/ป้ายราคาซับซ้อนแม่นยำที่สุด'
-              : '⚡ โหมดปกติ (Gemini Flash) - เน้นความเร็ว ประมวลผลไว'}
-          </span>
+          <h2 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight">
+            อัปโหลดรูปโปรโมชั่น
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            เลือกรูปหรือถ่ายภาพป้ายราคาเพื่อให้ AI ช่วยสกัดข้อมูลอัตโนมัติ
+          </p>
         </div>
-        <div className="flex items-center gap-1 p-1 bg-white rounded-xl border border-sky-200 shadow-2xs self-start sm:self-auto">
+
+        {/* Compact Pro / Flash Pill Toggle */}
+        <div
+          role="group"
+          aria-label="เลือกโหมดความแม่นยำของ AI"
+          className="inline-flex items-center p-1 rounded-full bg-slate-100 border border-slate-200/80 self-start sm:self-center shrink-0"
+        >
           <button
             type="button"
+            disabled={analyzing}
             onClick={() => setModelMode('pro')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${modelMode === 'pro'
-              ? 'bg-[#0f2b5c] text-white shadow-xs'
-              : 'text-slate-600 hover:text-[#0f2b5c]'
-              }`}
+            title="Gemini Pro — แม่นยำสูง เหมาะกับป้ายราคาซับซ้อนหรือตัวหนังสือเล็ก"
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all cursor-pointer disabled:cursor-not-allowed ${
+              modelMode === 'pro'
+                ? 'bg-[#0f2b5c] text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
           >
-            <span>🎯 แม่นยำสูง (Pro)</span>
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Pro</span>
+            <span className={modelMode === 'pro' ? 'text-sky-200' : 'text-slate-400'}>
+              แม่นยำสูง
+            </span>
           </button>
           <button
             type="button"
+            disabled={analyzing}
             onClick={() => setModelMode('flash')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${modelMode === 'flash'
-              ? 'bg-[#0f2b5c] text-white shadow-xs'
-              : 'text-slate-600 hover:text-[#0f2b5c]'
-              }`}
+            title="Gemini Flash — ประมวลผลเร็ว เหมาะกับภาพป้ายราคาที่ชัดเจน"
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all cursor-pointer disabled:cursor-not-allowed ${
+              modelMode === 'flash'
+                ? 'bg-[#0f2b5c] text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
           >
-            <span>⚡ ปกติ (Flash)</span>
+            <Zap className="w-3.5 h-3.5" />
+            <span>Flash</span>
+            <span className={modelMode === 'flash' ? 'text-sky-200' : 'text-slate-400'}>
+              เร็ว
+            </span>
           </button>
         </div>
       </div>
 
-      {/* Select Store, Channel, and Date */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 bg-blue-50/40 p-3.5 sm:p-4 rounded-2xl border border-blue-200/60">
+      {/* Hidden File Inputs */}
+      <input
+        type="file"
+        ref={fileInputRef}
+        onChange={(e) => {
+          if (e.target.files) {
+            handleFiles(e.target.files);
+            e.target.value = '';
+          }
+        }}
+        accept="image/*"
+        multiple
+        className="hidden"
+      />
+      <input
+        type="file"
+        ref={cameraInputRef}
+        onChange={(e) => {
+          if (e.target.files) {
+            handleFiles(e.target.files);
+            e.target.value = '';
+          }
+        }}
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+      />
+
+      {/* Hero Upload Area (when empty) OR Image Preview Grid (when photos added) */}
+      {images.length === 0 ? (
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!isDragging) setIsDragging(true);
+          }}
+          onDragLeave={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+            if (e.dataTransfer.files) handleFiles(e.dataTransfer.files);
+          }}
+          onClick={() => {
+            if (!compressing && !analyzing) fileInputRef.current?.click();
+          }}
+          className={`rounded-2xl border-2 border-dashed px-6 py-10 sm:py-12 text-center transition-all cursor-pointer ${
+            isDragging
+              ? 'border-[#0f2b5c] bg-[#0f2b5c]/[0.03]'
+              : 'border-slate-200 hover:border-slate-300 bg-slate-50/40 hover:bg-slate-50/80'
+          }`}
+        >
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-[#0f2b5c]/[0.06] text-[#0f2b5c] flex items-center justify-center mb-3.5">
+            <UploadCloud className="w-6 h-6" />
+          </div>
+
+          <p className="text-sm sm:text-base font-semibold text-slate-800">
+            คลิกเลือกรูป หรือลากวางที่นี่
+          </p>
+          <p className="text-xs text-slate-500 mt-1">
+            รองรับ JPG, PNG · สูงสุด 30 รูป
+          </p>
+
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              disabled={compressing || analyzing}
+              onClick={(e) => {
+                e.stopPropagation();
+                fileInputRef.current?.click();
+              }}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#0f2b5c] hover:bg-[#163a75] active:scale-[0.99] text-white text-sm font-medium shadow-xs transition-all cursor-pointer disabled:opacity-50"
+            >
+              <ImageIcon className="w-4 h-4" />
+              <span>เลือกรูปภาพ</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={compressing || analyzing}
+              onClick={(e) => {
+                e.stopPropagation();
+                cameraInputRef.current?.click();
+              }}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white hover:bg-slate-100 active:scale-[0.99] text-slate-700 border border-slate-200 text-sm font-medium transition-all cursor-pointer disabled:opacity-50"
+            >
+              <Camera className="w-4 h-4 text-slate-500" />
+              <span>ถ่ายรูปจากกล้อง</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!isDragging) setIsDragging(true);
+          }}
+          onDragLeave={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+            if (!analyzing && e.dataTransfer.files) handleFiles(e.dataTransfer.files);
+          }}
+          className={`space-y-3 rounded-2xl transition-all ${
+            isDragging ? 'ring-2 ring-[#0f2b5c]/30 bg-[#0f2b5c]/[0.02] p-2 -m-2' : ''
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm font-semibold text-slate-800">
+                รูปที่เลือก ({images.length})
+              </span>
+              <span className="text-xs text-slate-400 hidden sm:inline">
+                · แตะที่รูปเพื่อครอปเฉพาะสินค้า
+              </span>
+              {images.some((im) => im.isCropped) && (
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#0f2b5c]/[0.08] text-[#0f2b5c]">
+                  ครอปแล้ว
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3">
+              {!analyzing && (
+                <button
+                  type="button"
+                  onClick={() => cameraInputRef.current?.click()}
+                  disabled={compressing}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-[#0f2b5c] transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>ถ่ายเพิ่ม</span>
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={analyzing}
+                onClick={clearImages}
+                className="text-xs font-medium text-slate-400 hover:text-rose-600 transition-colors cursor-pointer disabled:opacity-40"
+              >
+                ล้างทั้งหมด
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3">
+            {images.map((img, idx) => (
+              <div
+                key={idx}
+                onClick={() => {
+                  if (!analyzing) openCropModal(idx);
+                }}
+                className="relative group rounded-xl overflow-hidden border border-slate-200 hover:border-[#0f2b5c]/50 aspect-square bg-slate-100 cursor-pointer transition-all"
+                title="แตะเพื่อครอปหรือเลือกเฉพาะส่วนสินค้า"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={img.dataUrl}
+                  alt={`Preview ${idx + 1}`}
+                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200"
+                />
+
+                {/* Crop & Remove Actions */}
+                {!analyzing && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openCropModal(idx);
+                      }}
+                      className={`absolute top-1.5 left-1.5 px-2 py-1 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1 text-[11px] font-medium backdrop-blur-xs ${
+                        img.isCropped
+                          ? 'bg-[#0f2b5c] text-white'
+                          : 'bg-slate-900/60 hover:bg-[#0f2b5c] text-white'
+                      }`}
+                      title="ครอปเฉพาะสินค้า"
+                    >
+                      <Crop className="w-3 h-3" />
+                      <span>{img.isCropped ? 'ครอปแล้ว' : 'ครอป'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeImage(idx);
+                      }}
+                      className="absolute top-1.5 right-1.5 p-1.5 bg-slate-900/60 hover:bg-rose-600 text-white rounded-full transition-colors cursor-pointer backdrop-blur-xs"
+                      title="ลบรูปนี้"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
+
+                {/* Live Queue Status Overlay */}
+                {imageStatuses[idx] && (
+                  <div className="absolute inset-0 bg-slate-950/45 backdrop-blur-[1px] flex flex-col items-center justify-center p-2 text-center text-white pointer-events-none z-10">
+                    {imageStatuses[idx].status === 'scanning' && (
+                      <div className="flex flex-col items-center gap-1.5">
+                        <Loader2 className="w-5 h-5 animate-spin text-sky-300" />
+                        <span className="text-[11px] font-medium bg-[#0f2b5c] px-2 py-0.5 rounded-full">
+                          กำลังสแกน...
+                        </span>
+                      </div>
+                    )}
+                    {imageStatuses[idx].status === 'done' && (
+                      <div className="flex flex-col items-center gap-1">
+                        <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                        <span className="text-[11px] font-medium bg-emerald-600 text-white px-2 py-0.5 rounded-full">
+                          พบ {imageStatuses[idx].count} รายการ
+                        </span>
+                      </div>
+                    )}
+                    {imageStatuses[idx].status === 'error' && (
+                      <div className="flex flex-col items-center gap-1">
+                        <AlertCircle className="w-5 h-5 text-rose-400" />
+                        <span className="text-[11px] font-medium bg-rose-600 text-white px-2 py-0.5 rounded-full">
+                          ไม่พบรายการ
+                        </span>
+                      </div>
+                    )}
+                    {imageStatuses[idx].status === 'waiting' && (
+                      <div className="flex flex-col items-center gap-1 opacity-90">
+                        <Clock className="w-4 h-4 text-slate-200" />
+                        <span className="text-[11px] font-medium bg-slate-800/90 text-slate-100 px-2 py-0.5 rounded-full">
+                          รอคิว
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Bottom Subtle Info Bar */}
+                <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-slate-950/75 via-slate-950/30 to-transparent text-white/95 text-[10px] px-2 py-1.5 flex items-center justify-between">
+                  <span className="truncate">
+                    {idx + 1} · {(img.compressedSize / 1024).toFixed(0)} KB
+                  </span>
+                  {img.isCropped && (
+                    <span className="text-[9px] bg-white/20 backdrop-blur-xs text-white font-medium px-1.5 py-0.5 rounded">
+                      HD
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+
+            {/* Add More Tile */}
+            {!analyzing && images.length < 30 && (
+              <button
+                type="button"
+                disabled={compressing}
+                onClick={() => fileInputRef.current?.click()}
+                className="aspect-square rounded-xl border border-dashed border-slate-300 hover:border-[#0f2b5c] bg-slate-50/50 hover:bg-slate-50 flex flex-col items-center justify-center gap-1.5 text-slate-500 hover:text-[#0f2b5c] transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Plus className="w-5 h-5" />
+                <span className="text-xs font-medium">เพิ่มรูป</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Compressing Indicator */}
+      {compressing && (
+        <div className="flex items-center justify-center gap-2 py-2.5 px-4 bg-slate-50 text-slate-600 rounded-xl text-xs sm:text-sm font-medium border border-slate-200/80">
+          <Loader2 className="w-4 h-4 animate-spin text-[#0f2b5c]" />
+          <span>กำลังเตรียมรูปภาพ...</span>
+        </div>
+      )}
+
+      {/* Batch Processing Queue Monitor */}
+      {analyzing && (
+        <div className="p-4 bg-slate-50/90 border border-slate-200 rounded-xl space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-[#0f2b5c] text-white flex items-center justify-center shrink-0">
+                <Loader2 className="w-4 h-4 animate-spin" />
+              </div>
+              <div>
+                <span className="text-xs font-semibold text-slate-900 block">
+                  {analysisProgress || 'กำลังวิเคราะห์รูปภาพ...'}
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  พบแล้ว {totalDealsFound} รายการ · {modelMode === 'pro' ? 'Gemini Pro' : 'Gemini Flash'}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 self-end sm:self-auto">
+              <span className="text-xs font-medium px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-mono">
+                {completedCount}/{images.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  cancelBatchRef.current = true;
+                }}
+                className="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 hover:border-rose-200 text-xs font-medium transition-colors cursor-pointer"
+              >
+                หยุด
+              </button>
+            </div>
+          </div>
+
+          <div className="w-full bg-slate-200/70 rounded-full h-1.5 overflow-hidden">
+            <div
+              className="bg-[#0f2b5c] h-1.5 rounded-full transition-all duration-300"
+              style={{
+                width: `${Math.max(5, (completedCount / (images.length || 1)) * 100)}%`,
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Clean, Flat Metadata Settings Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {/* Store */}
         <div>
-          <label className="block text-xs font-bold text-[#0f2b5c] mb-1 flex items-center gap-1.5">
+          <label className="text-xs font-medium text-slate-600 mb-1.5 flex items-center gap-1.5">
             {selectedStore !== 'auto' ? (
               <StoreLogo store={selectedStore} className="w-4 h-4" />
             ) : (
-              <Store className="w-3.5 h-3.5 text-sky-700" />
+              <Store className="w-3.5 h-3.5 text-slate-400" />
             )}
-            <span>ห้างค้าปลีก / ร้านค้า</span>
+            <span>ร้านค้า / ห้าง</span>
           </label>
           <select
             value={selectedStore}
+            disabled={analyzing}
             onChange={(e) => setSelectedStore(e.target.value)}
-            className="w-full bg-white border border-blue-200 rounded-xl px-3 py-2 text-sm text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/50 hover:border-slate-300 focus:bg-white focus:border-[#0f2b5c] focus:outline-none focus:ring-2 focus:ring-[#0f2b5c]/10 px-3 py-2 text-sm text-slate-800 transition-colors disabled:opacity-60"
           >
-            <option value="auto">✨ ให้ AI ตรวจจับจากโลโก้</option>
+            <option value="auto">ให้ AI ตรวจจับอัตโนมัติ</option>
             {TRACKED_STORES.map((s) => (
               <option key={s} value={s}>
                 {s}
@@ -342,14 +677,15 @@ export default function ImageUploader({ category, onExtracted, onManualEntry }: 
 
         {/* Channel */}
         <div>
-          <label className="block text-xs font-bold text-[#0f2b5c] mb-1 flex items-center gap-1.5">
-            <Share2 className="w-3.5 h-3.5 text-sky-700" />
-            <span>ช่องทางจำหน่าย</span>
+          <label className="text-xs font-medium text-slate-600 mb-1.5 flex items-center gap-1.5">
+            <Share2 className="w-3.5 h-3.5 text-slate-400" />
+            <span>ช่องทาง</span>
           </label>
           <select
             value={selectedChannel}
+            disabled={analyzing}
             onChange={(e) => setSelectedChannel(e.target.value)}
-            className="w-full bg-white border border-blue-200 rounded-xl px-3 py-2 text-sm text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/50 hover:border-slate-300 focus:bg-white focus:border-[#0f2b5c] focus:outline-none focus:ring-2 focus:ring-[#0f2b5c]/10 px-3 py-2 text-sm text-slate-800 transition-colors disabled:opacity-60"
           >
             {TRACKED_CHANNELS.map((ch) => (
               <option key={ch} value={ch}>
@@ -361,303 +697,32 @@ export default function ImageUploader({ category, onExtracted, onManualEntry }: 
 
         {/* Record Date */}
         <div>
-          <label className="block text-xs font-bold text-[#0f2b5c] mb-1 flex items-center gap-1.5">
-            <Calendar className="w-3.5 h-3.5 text-sky-700" />
-            <span>วันที่บันทึกสำรวจ</span>
+          <label className="text-xs font-medium text-slate-600 mb-1.5 flex items-center gap-1.5">
+            <Calendar className="w-3.5 h-3.5 text-slate-400" />
+            <span>วันที่สำรวจ</span>
           </label>
           <input
             type="date"
             value={recordDateYMD}
+            disabled={analyzing}
             onChange={(e) => setRecordDateYMD(e.target.value)}
-            className="w-full bg-white border border-blue-200 rounded-xl px-3 py-2 text-sm text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/50 hover:border-slate-300 focus:bg-white focus:border-[#0f2b5c] focus:outline-none focus:ring-2 focus:ring-[#0f2b5c]/10 px-3 py-2 text-sm text-slate-800 transition-colors disabled:opacity-60"
           />
         </div>
       </div>
 
-      {/* Scanning & Store Guidance Tip */}
-      <div className="bg-gradient-to-r from-blue-50 via-sky-50 to-blue-50 p-3 rounded-2xl border border-sky-200 text-xs text-[#0f2b5c] flex items-start gap-2.5">
-        <Sparkles className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
-        <div className="space-y-1">
-          <p className="font-bold text-[#0f2b5c]">
-            ระบบปรับแต่ง AI ให้เข้าใจเลย์เอาต์ป้ายเฉพาะของแต่ละห้างไทย (CJ More, Mini BigC, Lotus, 7-11)
-          </p>
-          <p className="text-[11px] text-slate-600 leading-relaxed font-medium">
-            💡 <strong>คำแนะนำ:</strong> เลือกร้านค้าด้านบนก่อนถ่าย เพื่อให้ AI ถอดรหัสราคาโปรเฉพาะของห้างนั้นได้แม่นยำ พร้อมระบบ Auto-Contrast ดึงตัวเลขป้ายราคาที่เบลอให้คมชัดขึ้นอัตโนมัติ
-          </p>
-        </div>
-      </div>
-
-      {/* Upload Zone */}
-      <div className="space-y-3">
-        <input
-          type="file"
-          ref={fileInputRef}
-          onChange={(e) => e.target.files && handleFiles(e.target.files)}
-          accept="image/*"
-          multiple
-          className="hidden"
-        />
-        <input
-          type="file"
-          ref={cameraInputRef}
-          onChange={(e) => e.target.files && handleFiles(e.target.files)}
-          accept="image/*"
-          capture="environment"
-          className="hidden"
-        />
-
-        {/* Action Buttons: Choose File or Camera */}
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={() => cameraInputRef.current?.click()}
-            disabled={compressing || analyzing}
-            className="flex items-center justify-center gap-2 py-3 px-4 bg-sky-600 hover:bg-sky-700 active:bg-sky-800 text-white font-bold rounded-2xl shadow-sm transition-all cursor-pointer disabled:opacity-50"
-          >
-            <Camera className="w-5 h-5" />
-            <span className="text-sm">ถ่ายรูปจากกล้อง</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={compressing || analyzing}
-            className="flex items-center justify-center gap-2 py-3 px-4 bg-white hover:bg-sky-50 active:bg-sky-100 text-[#0f2b5c] border border-blue-200 font-bold rounded-2xl transition-all cursor-pointer disabled:opacity-50 shadow-2xs"
-          >
-            <ImageIcon className="w-5 h-5 text-sky-700" />
-            <span className="text-sm">เลือกจากคลังภาพ</span>
-          </button>
-        </div>
-
-        {/* Drag & Drop Box */}
-        <div
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            if (e.dataTransfer.files) handleFiles(e.dataTransfer.files);
-          }}
-          onClick={() => fileInputRef.current?.click()}
-          className="border-2 border-dashed border-sky-300 hover:border-sky-500 bg-sky-50/25 hover:bg-sky-50/60 rounded-2xl p-6 text-center cursor-pointer transition-colors"
-        >
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-100 text-sky-800 text-[11px] font-bold mb-2 shadow-2xs">
-            <Layers className="w-3.5 h-3.5 text-sky-600" />
-            <span>รองรับเลือกหลายรูปพร้อมกัน (Batch Upload สูงสุด 30 รูป)</span>
-          </div>
-          <UploadCloud className="w-10 h-10 text-sky-500 mx-auto mb-2" />
-          <p className="text-sm font-bold text-[#0f2b5c]">
-            แตะหรือลากรูปภาพมาวางที่นี่
-          </p>
-          <p className="text-xs text-slate-500 mt-1 font-medium">
-            รองรับ JPG, PNG (ระบบจะบีบอัดภาพความละเอียดสูง 2600px คมชัดระดับ HD เพื่อส่งวิเคราะห์)
-          </p>
-        </div>
-      </div>
-
-      {/* Compressing indicator */}
-      {compressing && (
-        <div className="flex items-center justify-center gap-2 p-3 bg-sky-50 text-sky-800 rounded-xl text-xs sm:text-sm font-bold border border-sky-200">
-          <Loader2 className="w-4 h-4 animate-spin text-sky-600" />
-          <span>กำลังปรับขนาดและบีบอัดรูปภาพ...</span>
-        </div>
-      )}
-
-      {/* Batch Processing Queue Monitor */}
-      {analyzing && (
-        <div className="p-4 bg-gradient-to-r from-sky-50 via-blue-50/60 to-sky-50 border border-sky-300 rounded-2xl space-y-3 shadow-xs animate-in fade-in">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-2xl bg-sky-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
-                <Loader2 className="w-5 h-5 animate-spin text-white" />
-              </div>
-              <div>
-                <span className="text-xs font-black text-[#0f2b5c] block">
-                  ระบบกำลังวิเคราะห์รูปภาพตามคิว (Batch Image Queue)
-                </span>
-                <span className="text-[11px] text-slate-600 font-medium">
-                  {analysisProgress || 'ระบบ AI กำลังประมวลผลตามลำดับ...'}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 self-end sm:self-auto">
-              <span className="text-xs font-black px-2.5 py-1 rounded-xl bg-white border border-sky-200 text-sky-900 font-mono shadow-2xs">
-                {completedCount} / {images.length} รูป ({Math.round((completedCount / (images.length || 1)) * 100)}%)
-              </span>
-              <button
-                type="button"
-                onClick={() => { cancelBatchRef.current = true; }}
-                className="px-2.5 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-colors cursor-pointer"
-              >
-                หยุดคิว
-              </button>
-            </div>
-          </div>
-
-          {/* Progress Bar */}
-          <div className="w-full bg-sky-200/60 rounded-full h-2.5 overflow-hidden p-0.5">
-            <div
-              className="bg-gradient-to-r from-sky-600 to-blue-700 h-1.5 rounded-full transition-all duration-300 shadow-xs"
-              style={{ width: `${Math.max(5, (completedCount / (images.length || 1)) * 100)}%` }}
-            />
-          </div>
-
-          <div className="flex items-center justify-between text-[11px] text-slate-500 font-medium pt-0.5">
-            <span>✨ สกัดได้แล้วรวม: <strong className="text-emerald-700">{totalDealsFound} รายการโปรโมชั่น</strong></span>
-            <span>โมเดล AI: <strong className="text-slate-800">{modelMode === 'pro' ? 'Gemini Pro' : 'Gemini Flash'}</strong></span>
-          </div>
-        </div>
-      )}
-
-      {/* Selected Images Preview Thumbnails */}
-      {images.length > 0 && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#0f2b5c] flex items-center gap-1.5">
-              <span>รูปภาพที่เลือก ({images.length} รูป)</span>
-              {images.some((im) => im.isCropped) && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-300">
-                  มีรูปที่ตีกรอบโฟกัสแล้ว
-                </span>
-              )}
-            </span>
-            <button
-              onClick={() => setImages([])}
-              className="text-xs text-rose-600 hover:underline cursor-pointer font-bold"
-            >
-              ล้างทั้งหมด
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-            {images.map((img, idx) => (
-              <div
-                key={idx}
-                onClick={() => openCropModal(idx)}
-                className="relative group rounded-2xl overflow-hidden border-2 border-slate-200 hover:border-sky-500 aspect-square bg-slate-100 cursor-pointer shadow-xs transition-all"
-                title="คลิกเพื่อตีกรอบหรือตัดเฉพาะส่วน (Crop & Focus)"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={img.dataUrl}
-                  alt={`Preview ${idx + 1}`}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-
-                {/* Crop Button Badge */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openCropModal(idx);
-                  }}
-                  className={`absolute top-1.5 left-1.5 px-2 py-1 rounded-lg transition-all cursor-pointer flex items-center gap-1 text-[11px] font-bold shadow-xs backdrop-blur-xs ${img.isCropped
-                    ? 'bg-sky-600 text-white font-black'
-                    : 'bg-black/60 hover:bg-sky-600 text-white'
-                    }`}
-                  title="ตีกรอบเลือกเฉพาะสินค้า"
-                >
-                  <Crop className="w-3 h-3" />
-                  <span>{img.isCropped ? 'โฟกัสแล้ว' : 'ครอป'}</span>
-                </button>
-
-                {/* Delete Button */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    removeImage(idx);
-                  }}
-                  className="absolute top-1.5 right-1.5 p-1.5 bg-black/60 hover:bg-rose-600 text-white rounded-full transition-colors cursor-pointer"
-                  title="ลบรูปนี้"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-
-                {/* Live Queue Status Overlay */}
-                {imageStatuses[idx] && (
-                  <div className="absolute inset-0 bg-black/45 backdrop-blur-2xs flex flex-col items-center justify-center p-2 text-center text-white pointer-events-none z-10 animate-in fade-in">
-                    {imageStatuses[idx].status === 'scanning' && (
-                      <div className="flex flex-col items-center gap-1.5 animate-pulse">
-                        <Loader2 className="w-6 h-6 animate-spin text-sky-300" />
-                        <span className="text-[10px] font-black bg-sky-600 px-2 py-0.5 rounded-full shadow-xs">
-                          กำลังสแกน...
-                        </span>
-                      </div>
-                    )}
-                    {imageStatuses[idx].status === 'done' && (
-                      <div className="flex flex-col items-center gap-1">
-                        <CheckCircle2 className="w-6 h-6 text-emerald-400" />
-                        <span className="text-[10px] font-black bg-emerald-600 text-white px-2 py-0.5 rounded-full shadow-xs">
-                          พบ {imageStatuses[idx].count} ดีล
-                        </span>
-                      </div>
-                    )}
-                    {imageStatuses[idx].status === 'error' && (
-                      <div className="flex flex-col items-center gap-1">
-                        <AlertCircle className="w-6 h-6 text-rose-400" />
-                        <span className="text-[10px] font-black bg-rose-600 text-white px-2 py-0.5 rounded-full shadow-xs">
-                          ไม่พบดีล
-                        </span>
-                      </div>
-                    )}
-                    {imageStatuses[idx].status === 'waiting' && (
-                      <div className="flex flex-col items-center gap-1 opacity-85">
-                        <Clock className="w-5 h-5 text-slate-300" />
-                        <span className="text-[10px] font-bold bg-slate-800/90 text-slate-200 px-2 py-0.5 rounded-full shadow-xs">
-                          รอคิว
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Bottom info banner */}
-                <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent text-white text-[10px] px-2 py-1 flex items-center justify-between">
-                  <span className="truncate">{idx + 1}. {(img.compressedSize / 1024).toFixed(0)} KB</span>
-                  {img.isCropped && (
-                    <span className="text-[9px] bg-sky-400 text-slate-950 font-black px-1 rounded">
-                      Crop HD
-                    </span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Quick Crop Tip Banner */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 bg-sky-50/90 rounded-2xl border border-sky-200 text-xs text-[#0f2b5c]">
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-lg bg-sky-500/20 text-sky-700 flex items-center justify-center shrink-0">
-                <Crop className="w-3.5 h-3.5" />
-              </div>
-              <span className="leading-snug font-medium">
-                <strong>ใบปลิวจากเพจมีหลายสินค้า?</strong> แตะที่รูปหรือกดปุ่ม <strong>"ครอป"</strong> เพื่อลากสี่เหลี่ยมเลือกเฉพาะช่องสินค้าที่ต้องการสแกน
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => openCropModal(0)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-[#0f2b5c] hover:bg-[#163a75] text-white font-bold rounded-xl text-xs transition-colors shrink-0 cursor-pointer self-start sm:self-auto shadow-xs"
-            >
-              <Crop className="w-3.5 h-3.5 text-sky-300" />
-              <span>ตีกรอบรูปภาพ</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Error alert */}
+      {/* Error Alert */}
       {error && (
-        <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-rose-700 text-sm font-medium">
+        <div className="p-3.5 bg-rose-50/80 border border-rose-200/80 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-rose-700 text-sm">
           <div className="flex items-start gap-2.5">
-            <AlertCircle className="w-5 h-5 flex-shrink-0 text-rose-500 mt-0.5" />
-            <span>{error}</span>
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-500 mt-0.5" />
+            <span className="whitespace-pre-line">{error}</span>
           </div>
           {error.includes('Gemini API Key') && (
             <button
               type="button"
               onClick={() => setIsKeyModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs transition-colors cursor-pointer self-start sm:self-center shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-medium rounded-lg text-xs transition-colors cursor-pointer self-start sm:self-center shrink-0"
             >
               <KeyRound className="w-3.5 h-3.5" />
               <span>ใส่ API Key ตรงนี้</span>
@@ -666,33 +731,8 @@ export default function ImageUploader({ category, onExtracted, onManualEntry }: 
         </div>
       )}
 
-      {/* Action Submit Buttons */}
-      <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
-        <button
-          type="button"
-          onClick={handleAnalyze}
-          disabled={images.length === 0 || analyzing || compressing}
-          className="w-full sm:flex-1 flex items-center justify-center gap-2 py-3.5 px-6 bg-gradient-to-r from-[#0d2b5c] via-[#0f2b5c] to-sky-700 hover:from-[#091e38] hover:to-sky-800 active:scale-[0.99] text-white font-bold rounded-2xl shadow-lg shadow-blue-950/20 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-base"
-        >
-          {analyzing ? (
-            <>
-              <Loader2 className="w-5 h-5 animate-spin text-sky-300" />
-              <span>{analysisProgress || 'ระบบ AI กำลังวิเคราะห์รูปภาพ...'}</span>
-            </>
-          ) : (
-            <>
-              <Sparkles className="w-5 h-5 text-amber-300" />
-              <span>
-                {images.length > 1
-                  ? `เริ่มสแกนรูปภาพแบบคิว (${images.length} รูป)`
-                  : images.length === 1
-                  ? 'วิเคราะห์รูปภาพโปรโมชั่น'
-                  : 'เลือกรูปภาพเพื่อเริ่มสแกน'}
-              </span>
-            </>
-          )}
-        </button>
-
+      {/* Bottom Action Footer */}
+      <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-slate-100">
         <button
           type="button"
           onClick={() => {
@@ -704,10 +744,33 @@ export default function ImageUploader({ category, onExtracted, onManualEntry }: 
             );
           }}
           disabled={analyzing}
-          className="w-full sm:w-auto flex items-center justify-center gap-1.5 py-3.5 px-5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-medium rounded-2xl transition-all cursor-pointer text-sm"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 hover:text-slate-900 text-sm font-medium transition-colors cursor-pointer disabled:opacity-50"
         >
-          <Edit3 className="w-4 h-4 text-slate-500" />
-          <span>กรอกข้อมูลเอง (Manual)</span>
+          <Edit3 className="w-4 h-4 text-slate-400" />
+          <span>กรอกข้อมูลเอง</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleAnalyze}
+          disabled={images.length === 0 || analyzing || compressing}
+          className="w-full sm:w-auto sm:min-w-[220px] inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-[#0f2b5c] hover:bg-[#163a75] active:scale-[0.99] text-white text-sm font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+        >
+          {analyzing ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin text-sky-200" />
+              <span>{analysisProgress || 'กำลังวิเคราะห์...'}</span>
+            </>
+          ) : (
+            <>
+              <Sparkles className="w-4 h-4 text-sky-200" />
+              <span>
+                {images.length > 0
+                  ? `วิเคราะห์ด้วย AI (${images.length} รูป)`
+                  : 'วิเคราะห์ด้วย AI'}
+              </span>
+            </>
+          )}
         </button>
       </div>
 
