@@ -1348,48 +1348,20 @@ export default function DashboardPage() {
     [otherBrandsData]
   );
 
-  // สถิติเปรียบเทียบราคาเฉลี่ยต่อหน่วยตามแบรนด์ (Unit Price Benchmark)
-  const brandPriceBenchmark = useMemo(() => {
-    const brandPrices: Record<string, { sum: number; count: number }> = {};
-    filteredList.forEach((r) => {
-      if (r.unitPrice && r.unitPrice > 0.5 && r.unitPrice < 200) {
-        if (!brandPrices[r.brand]) brandPrices[r.brand] = { sum: 0, count: 0 };
-        brandPrices[r.brand].sum += r.unitPrice;
-        brandPrices[r.brand].count++;
-      }
-    });
-
-    return Object.entries(brandPrices)
-      .filter(([, v]) => v.count >= 2)
-      .map(([brand, v]) => ({
-        brand,
-        avgUnitPrice: Number((v.sum / v.count).toFixed(2)),
-        count: v.count,
-      }))
-      .sort((a, b) => a.avgUnitPrice - b.avgUnitPrice)
-      .slice(0, 6);
-  }, [filteredList]);
-
-  // สถิติเปรียบเทียบส่วนลดแยกตามรูปแบบบรรจุภัณฑ์ (แบบซอง / แบบแพ็ก / แบบถ้วย / แบบชาม) เมื่อกดเลือกดูรายแบรนด์
+  // สถิติเปรียบเทียบส่วนลดแยกตามรูปแบบบรรจุภัณฑ์ (แบบซอง / แบบแพ็ก / แบบถ้วย / แบบชาม) ทั้งภาพรวมทุกแบรนด์และรายแบรนด์
   const packagingDiscountStats = useMemo(() => {
     return buildPackagingDiscountComparison(filteredList);
   }, [filteredList]);
 
   // กลุ่มระดับราคา (ซอง 7 บ., 15 บ.) และขนาดแพ็ก (แพ็ก 4, 6, 10) สำหรับแสดงชิปเจาะลึกในการ์ด
   const packagingTiersByFormat = useMemo(() => {
-    if (selectedBrand === 'all') {
-      return { ซอง: [], แพ็ก: [], ถ้วย: [], ชาม: [] } as Record<
-        PackagingFormat,
-        ReturnType<typeof buildPackagingTierBreakdown>
-      >;
-    }
     return {
       ซอง: buildPackagingTierBreakdown(filteredList, 'ซอง'),
       แพ็ก: buildPackagingTierBreakdown(filteredList, 'แพ็ก'),
       ถ้วย: buildPackagingTierBreakdown(filteredList, 'ถ้วย'),
       ชาม: buildPackagingTierBreakdown(filteredList, 'ชาม'),
     };
-  }, [filteredList, selectedBrand]);
+  }, [filteredList]);
 
   // สถิติเปรียบเทียบร้านค้า (Store Comparison)
   const storeComparison = useMemo(() => {
@@ -2499,42 +2471,50 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              {/* Chart 2: Price War Benchmark (ทั้งหมด) OR Select Other Brand Prompt (กดอื่นๆ) OR Packaging Format Discount Comparison (เมื่อเลือกดูรายแบรนด์) */}
-              {selectedBrand !== 'all' ? (
+              {/* Chart 2: Packaging Format Breakdown (ภาพรวมทุกแบรนด์ หรือ รายแบรนด์) OR Select Other Brand Prompt (กดอื่นๆ) */}
+              {!(isViewingOtherBrands && selectedBrand === 'all') ? (
                 <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-xs flex flex-col h-full justify-between">
                   <div className="flex items-start justify-between gap-2 mb-4">
                     <div>
                       <h3 className="text-sm font-black text-slate-900 flex items-center gap-2 flex-wrap">
                         <Layers className="w-4 h-4 text-[#0f2b5c] shrink-0" />
-                        <span>โปรโมชั่น {selectedBrand}: แบบซอง vs แพ็ก vs ถ้วย vs ชาม</span>
+                        <span>
+                          {selectedBrand === 'all'
+                            ? 'ภาพรวมรูปแบบบรรจุภัณฑ์: แบบซอง / แพ็ก / ถ้วย / ชาม'
+                            : `โปรโมชั่น ${selectedBrand}: แบบซอง vs แพ็ก vs ถ้วย vs ชาม`}
+                        </span>
                       </h3>
                       <p className="text-xs text-slate-400 mt-0.5">
-                        จำนวนดีลและสัดส่วนการจัดโปรโมชั่นแยกตามรูปแบบบรรจุภัณฑ์ (คลิกเพื่อเจาะลึกโปรแต่ละห้าง)
+                        {selectedBrand === 'all'
+                          ? 'จำนวนดีลและสัดส่วนการจัดโปรโมชั่นทุกแบรนด์ (คลิกเพื่อเจาะลึกโปรแต่ละห้าง)'
+                          : 'จำนวนดีลและสัดส่วนการจัดโปรโมชั่นแยกตามรูปแบบบรรจุภัณฑ์ (คลิกเพื่อเจาะลึกโปรแต่ละห้าง)'}
                       </p>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {isViewingOtherBrands && (
+                    {selectedBrand !== 'all' && (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {isViewingOtherBrands && (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedBrand('all')}
+                            className="text-[11px] font-bold text-amber-800 hover:text-amber-950 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 rounded-full border border-amber-200 transition-colors cursor-pointer"
+                            title="กลับไปเลือกแบรนด์อื่นในกลุ่มอื่นๆ"
+                          >
+                            ← เลือกแบรนด์อื่น
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => setSelectedBrand('all')}
-                          className="text-[11px] font-bold text-amber-800 hover:text-amber-950 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 rounded-full border border-amber-200 transition-colors cursor-pointer"
-                          title="กลับไปเลือกแบรนด์อื่นในกลุ่มอื่นๆ"
+                          onClick={() => {
+                            setSelectedBrand('all');
+                            setIsViewingOtherBrands(false);
+                          }}
+                          className="text-[11px] font-bold text-sky-700 hover:text-sky-900 bg-sky-50 hover:bg-sky-100 px-2.5 py-1 rounded-full border border-sky-200 transition-colors cursor-pointer"
+                          title="กลับไปดูภาพรวมทุกแบรนด์"
                         >
-                          ← เลือกแบรนด์อื่น
+                          ดูทุกแบรนด์
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedBrand('all');
-                          setIsViewingOtherBrands(false);
-                        }}
-                        className="text-[11px] font-bold text-sky-700 hover:text-sky-900 bg-sky-50 hover:bg-sky-100 px-2.5 py-1 rounded-full border border-sky-200 transition-colors cursor-pointer"
-                        title="กลับไปดูเปรียบเทียบทุกแบรนด์"
-                      >
-                        ดูทุกแบรนด์
-                      </button>
-                    </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Packaging Format Breakdown Bars (Sorted by Real Deal Volume) */}
@@ -2656,32 +2636,55 @@ export default function DashboardPage() {
                               </div>
                             )}
 
-                            {/* Sub-tier Quick Chips (เช่น ซอง 7 บ., 15 บ. หรือ แพ็ก 4, 6, 10) */}
-                            {hasDeals && tiersForFmt.length > 0 && (
-                              <div className="mt-2 pt-2 border-t border-slate-200/60 flex items-center flex-wrap gap-1.5">
-                                <span className="text-[10px] font-semibold text-slate-400">
-                                  {pkg.format === 'แพ็ก' ? 'ขนาด:' : 'ราคา:'}
-                                </span>
-                                {tiersForFmt.map((tier) => (
-                                  <button
-                                    key={tier.tierKey}
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setPackagingDrilldown({
-                                        format: pkg.format,
-                                        tierKey: tier.tierKey,
-                                      });
-                                    }}
-                                    className="px-2 py-0.5 rounded-lg bg-white hover:bg-[#0f2b5c] text-slate-700 hover:text-white border border-slate-200/90 hover:border-[#0f2b5c] text-[10px] font-bold transition-colors cursor-pointer"
-                                    title={`ดูโปรแต่ละห้างของ ${tier.tierLabel}`}
-                                  >
-                                    {tier.shortLabel}{' '}
-                                    <span className="opacity-65">({tier.totalDeals})</span>
-                                  </button>
-                                ))}
-                              </div>
-                            )}
+                            {/* Sub-tier Quick Chips (แสดงสูงสุด 6 ชิปยอดนิยม + ปุ่มดูทั้งหมด) */}
+                            {hasDeals && tiersForFmt.length > 0 && (() => {
+                              const maxChips = 6;
+                              const orderedTiers =
+                                tiersForFmt.length > maxChips
+                                  ? [...tiersForFmt].sort((a, b) => b.totalDeals - a.totalDeals)
+                                  : tiersForFmt;
+                              const visibleChips = orderedTiers.slice(0, maxChips);
+                              const hiddenCount = orderedTiers.length - visibleChips.length;
+
+                              return (
+                                <div className="mt-2 pt-2 border-t border-slate-200/60 flex items-center flex-wrap gap-1.5">
+                                  <span className="text-[10px] font-semibold text-slate-400">
+                                    {pkg.format === 'แพ็ก' ? 'ขนาดยอดนิยม:' : 'ราคายอดนิยม:'}
+                                  </span>
+                                  {visibleChips.map((tier) => (
+                                    <button
+                                      key={tier.tierKey}
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setPackagingDrilldown({
+                                          format: pkg.format,
+                                          tierKey: tier.tierKey,
+                                        });
+                                      }}
+                                      className="px-2 py-0.5 rounded-lg bg-white hover:bg-[#0f2b5c] text-slate-700 hover:text-white border border-slate-200/90 hover:border-[#0f2b5c] text-[10px] font-bold transition-colors cursor-pointer"
+                                      title={`ดูโปรแต่ละห้างของ ${tier.tierLabel}`}
+                                    >
+                                      {tier.shortLabel}{' '}
+                                      <span className="opacity-65">({tier.totalDeals})</span>
+                                    </button>
+                                  ))}
+                                  {hiddenCount > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setPackagingDrilldown({ format: pkg.format });
+                                      }}
+                                      className="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-bold transition-colors cursor-pointer"
+                                      title={`ดูทั้งหมด ${orderedTiers.length} รายการ`}
+                                    >
+                                      +{hiddenCount} อื่นๆ
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </div>
                         );
                       });
@@ -2701,17 +2704,18 @@ export default function DashboardPage() {
                         return (
                           <>
                             <span className="font-bold text-slate-700">
-                              💡 {selectedBrand} เน้นจัดโปร <strong className="text-[#0f2b5c]">{top.label}</strong> มากที่สุด ({top.count} ดีล · {pct}%)
+                              💡 {selectedBrand === 'all' ? 'ภาพรวมตลาด' : selectedBrand} เน้นจัดโปร{' '}
+                              <strong className="text-[#0f2b5c]">{top.label}</strong> มากที่สุด ({top.count} ดีล · {pct}%)
                             </span>
                             <span className="text-slate-400">คลิกที่รูปแบบหรือปุ่มราคา/ขนาดเพื่อดูโปรรายห้าง</span>
                           </>
                         );
                       }
-                      return <span>ไม่มีข้อมูลรูปแบบสินค้าของแบรนด์นี้</span>;
+                      return <span>ไม่มีข้อมูลรูปแบบสินค้าในตัวกรองปัจจุบัน</span>;
                     })()}
                   </div>
                 </div>
-              ) : isViewingOtherBrands ? (
+              ) : (
                 <div className="bg-white rounded-3xl p-5 sm:p-6 border border-amber-200/90 shadow-xs flex flex-col h-full justify-between">
                   <div className="flex items-start justify-between gap-2 mb-4">
                     <div>
@@ -2779,59 +2783,10 @@ export default function DashboardPage() {
                   </div>
 
                   <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between mt-3">
-                    <span>ขั้นตอน: กดอื่นๆ → เลือกแบรนด์ → แสดงข้อมูลส่วนลดทันที</span>
+                    <span>ขั้นตอน: กดอื่นๆ → เลือกแบรนด์ → แสดงรูปแบบบรรจุภัณฑ์ทันที</span>
                     <span className="font-semibold text-amber-700">
                       {otherBrandsData.length} แบรนด์พร้อมดูข้อมูล
                     </span>
-                  </div>
-                </div>
-              ) : (
-                <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-xs flex flex-col h-full justify-between">
-                  <div className="flex items-center justify-between mb-4">
-                    <div>
-                      <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                        <DollarSign className="w-4 h-4 text-emerald-600" />
-                        <span>สงครามราคา: ราคาเฉลี่ยต่อหน่วยตามแบรนด์ (Unit Price Benchmark)</span>
-                      </h3>
-                      <p className="text-xs text-slate-400 mt-0.5">
-                        ราคาเฉลี่ยต่อซอง/หน่วย หลังหักโปรโมชั่น (ยิ่งต่ำ ยิ่งคุ้มค่าต่อผู้บริโภค)
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Horizontal Benchmark Bars */}
-                  <div className="flex-1 flex flex-col justify-center space-y-3.5 py-1">
-                    {brandPriceBenchmark.map((b, idx) => {
-                      const maxPrice = Math.max(...brandPriceBenchmark.map((x) => x.avgUnitPrice), 1);
-                      const widthPercent = Math.min(100, Math.max(15, (b.avgUnitPrice / maxPrice) * 100));
-
-                      return (
-                        <div key={idx} className="space-y-1">
-                          <div className="flex items-center justify-between text-xs font-semibold">
-                            <span className="font-bold text-slate-800 flex items-center gap-1.5">
-                              <span className="w-5 h-5 rounded-lg bg-emerald-50 text-emerald-700 text-[10px] font-black flex items-center justify-center">
-                                {idx + 1}
-                              </span>
-                              <span>{b.brand}</span>
-                            </span>
-                            <span className="font-black text-slate-900">
-                              {b.avgUnitPrice} <span className="text-[11px] font-normal text-slate-500">บาท/หน่วย</span>
-                            </span>
-                          </div>
-                          <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-700"
-                              style={{ width: `${widthPercent}%` }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between mt-auto">
-                    <span>* คำนวณจากราคาโปรโมชั่นหารด้วยจำนวนซอง/ชิ้นในแพ็ค</span>
-                    <span className="font-semibold text-emerald-700">ลำดับที่ 1 = ถูกและคุ้มสุด</span>
                   </div>
                 </div>
               )}
@@ -4029,9 +3984,9 @@ export default function DashboardPage() {
       )}
 
       {/* Packaging Format & Store Promo Drilldown Modal (ซอง 7 บ./15 บ. และ แพ็ก 4/5/10 แต่ละห้างเล่นโปรอะไรบ้าง) */}
-      {packagingDrilldown && selectedBrand !== 'all' && (
+      {packagingDrilldown && (
         <PackagingPromoBreakdownModal
-          brandName={selectedBrand}
+          brandName={selectedBrand === 'all' ? 'ทุกแบรนด์' : selectedBrand}
           items={filteredList}
           initialFormat={packagingDrilldown.format}
           initialTierKey={packagingDrilldown.tierKey}
